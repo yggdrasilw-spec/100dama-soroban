@@ -36,7 +36,10 @@ const root=path.resolve(__dirname,".."),server=http.createServer((req,res)=>{con
  }
  const big=await p.evaluate(()=>window.actualVoices.filter(e=>e.kind==="start"));
  for(const n of [200,300,600,800,1000]) assert(big.some(e=>e.files===`num${n}_02_01.wav`&&e.rate===1),"recorded pronunciation "+n);
+ const fast110=big.find(e=>e.files==="num100_02_01.wav|num010_02_01.wav");assert(fast110&&fast110.profile==="sprint"&&fast110.duration<.34,"110 compound is compact in actual browser");
+ for(const [n,max] of [[200,.34],[300,.45],[800,.46],[1000,.32]])assert(big.some(e=>e.files===`num${n}_02_01.wav`&&e.profile==="sprint"&&e.duration<max),"large compact browser duration "+n);
  await p.locator('[data-mode="10"]').click(); for(let n=0;n<9;n++){await p.locator("#plus-btn").click();await p.waitForTimeout(30);}
  await p.waitForFunction(()=>window.actualVoices.some(e=>e.kind==="end"&&e.files==="num10000_02_01.wav"),{},{timeout:7000});
+ assert(await p.evaluate(()=>window.actualVoices.some(e=>e.kind==="start"&&e.files==="num10000_02_01.wav"&&e.profile==="sprint"&&e.duration<.4)),"compact 10000 in browser");
  console.log("PASS real app audio events + 67 actual decoded/processed assets and playback 110/200/300/600/800/1000/10000");
 }finally{await b.close();server.closeAllConnections();server.close()}})().catch(e=>{console.error(e);server.closeAllConnections();server.close();process.exit(1)});

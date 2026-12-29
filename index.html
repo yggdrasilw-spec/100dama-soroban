@@ -578,6 +578,7 @@
     // AudioBufferキャッシュ
     const audioBuffers = {};
     const preparedVoice={brisk:{},rapid:{},mid:{},fast:{},sprint:{}};
+    const compactJoinVoice={mid:{},fast:{},sprint:{}};
     const voiceProfiles=["normal","brisk","rapid","mid","fast","sprint"];
     let voiceReady = false;
 
@@ -612,6 +613,16 @@
                 const faster=audioCtx.createBuffer(1,derived.samples.length,buffer.sampleRate);
                 faster.getChannelData(0).set(derived.samples);faster.__voiceFiles=fname;faster.__profile=profile;
                 preparedVoice[profile][fname]=faster;
+                // Extra boundary trim for large compound numerals only. The
+                // individual syllables and ordinary/low-number profiles stay
+                // intact. Precompute once so a tap never waits on editing.
+                if(compactJoinVoice[profile]&&typeof window.SorobanVoiceSpeed.trimOuterSilence==="function"){
+                  const tight=window.SorobanVoiceSpeed.trimOuterSilence(derived.samples,buffer.sampleRate,{mid:10,fast:8,sprint:6}[profile]);
+                  if(tight.length<derived.samples.length){
+                    const compact=audioCtx.createBuffer(1,tight.length,buffer.sampleRate);
+                    compact.getChannelData(0).set(tight);compactJoinVoice[profile][fname]=compact;
+                  }
+                }
               }catch(e){prior=null;console.warn("高速数唱の準備に失敗",fname,profile);}
             }
           }
@@ -673,8 +684,12 @@
     }
     // Play predecoded recordings immediately at the original sample rate.
     // Brisk/rapid profiles have shorter stable vowel regions, not higher pitch.
+    function buffersFor(files,profile){
+      const compound=files.length>1&&/^num(?:100|[2-9]00|[1-9]000)_/.test(files[0]);
+      return files.map(name=>(compound&&compactJoinVoice[profile]?.[name])||preparedVoice[profile]?.[name]||audioBuffers[name]);
+    }
     function durationFor(files,profile){
-      const parts=files.map(name=>preparedVoice[profile]?.[name]||audioBuffers[name]);
+      const parts=buffersFor(files,profile);
       if(parts.some(b=>!b))return Infinity;
       return 1000*parts.reduce((sum,b)=>sum+b.duration,0)-Math.max(0,parts.length-1)*2;
     }
@@ -698,7 +713,7 @@
       return {profile,rate:calcSpeechRate(cadence),duration:durationFor(files,profile),cadence};
     }
     function joinVoiceBuffer(files,profile){
-      const parts=files.map(name=>preparedVoice[profile]?.[name]||audioBuffers[name]);
+      const parts=buffersFor(files,profile);
       if(parts.length===1)return parts[0];
       const rate=parts[0].sampleRate;
       if(!parts.every(b=>b.sampleRate===rate))throw new Error("voice sample-rate mismatch");
