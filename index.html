@@ -2,13 +2,13 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>百玉そろばん</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
-      width: 100%; height: 100%;
-      overflow: hidden;
+      width: 100%; min-height: 100%;
+      overflow-x: hidden;
       background: linear-gradient(135deg, #1a0a00 0%, #2d1200 50%, #1a0a00 100%);
       display: flex;
       flex-direction: column;
@@ -19,6 +19,7 @@
       user-select: none;
       -webkit-tap-highlight-color: transparent; /* ← タップハイライト全体を消す */
     }
+    body { min-height: 100dvh; padding: 4px; }
     #header {
       display: flex;
       flex-direction: column;
@@ -26,7 +27,10 @@
       flex-shrink: 0;
       width: 100%;
     }
+    #title-row { display:flex; align-items:center; justify-content:center; gap:10px; position:relative; width:100%; padding-inline:40px; }
+    #title-row [data-edu-feedback] { position:absolute; inset-inline-end:8px; top:50%; transform:translateY(-50%); display:inline-flex; align-items:center; justify-content:center; background:#f8e9bc; border-radius:6px; }
     h1 {
+      font-size:clamp(18px, 3vw, 25px);
       color: #e8c97a;
       letter-spacing: 0.15em;
       text-shadow: 0 2px 12px rgba(200,150,30,0.45);
@@ -38,7 +42,10 @@
       gap: 5px;
       align-items: center;
       flex-shrink: 0;
-      flex-wrap: nowrap;
+      flex-wrap: wrap;
+      justify-content:center;
+      max-width:100%;
+      margin-bottom:4px;
     }
     .demo-btn {
       background: #0a1a2a;
@@ -56,13 +63,15 @@
       border-color: #6090c0;
       box-shadow: 0 0 8px rgba(80,160,240,0.4);
     }
-    .label { color: #c8a050; white-space: nowrap; }
+    .label { color: #e8c97a; white-space: nowrap; font-size:14px; }
     .btn {
       background: #3a1a05;
       color: #c8a050;
       border: 1.5px solid #6b3a10;
       border-radius: 6px;
       font-family: inherit;
+      font-size:clamp(12px, 1.8vw, 15px);
+      min-height:44px; padding:5px 9px;
       font-weight: 700;
       cursor: pointer;
       transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.1s;
@@ -70,7 +79,9 @@
       touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
     }
+    .btn:focus-visible, .count-zone:focus-visible { outline:3px solid #fff; outline-offset:2px; }
     .btn:active { transform: scale(0.93); }
+    .btn:disabled { opacity:.6; cursor:default; transform:none; }
     .btn.active {
       background: #c8a050;
       color: #1a0a00;
@@ -123,20 +134,21 @@
     #svg-wrap {
       position: relative;
       flex-shrink: 0;
+      max-width:100%;
     }
     #soroban {
       display: block;
       filter: drop-shadow(0 6px 24px rgba(0,0,0,0.7));
+      max-width:100%; height:auto;
     }
     #count-display {
-      position: absolute;
-      top: 8px;
-      right: 14px;
       color: #e8c97a;
+      min-width:4ch; text-align:center;
+      font-variant-numeric:tabular-nums;
+      font-size:clamp(22px,4vw,36px);
       font-weight: 700;
       letter-spacing: 0.05em;
       text-shadow: 0 2px 8px rgba(0,0,0,0.9), 0 0 16px rgba(200,150,30,0.4);
-      pointer-events: none;
       line-height: 1;
       display: none;
     }
@@ -162,17 +174,29 @@
       cursor: pointer;
       -webkit-tap-highlight-color: transparent;
     }
-    .bead-group { cursor: pointer; }
+    .count-zone { background:transparent; border:0; min-height:44px; touch-action:manipulation; }
+    .count-zone:focus-visible { outline-offset:-4px; }
+    #count-help { display:none; color:#e8c97a; font-size:clamp(12px,1.8vw,15px); gap:12px; align-items:center; }
+    #count-help .btn { font-size:clamp(13px,2vw,16px); min-height:44px; min-width:64px; }
+    #demo-status { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+    #demo-stop { background:#3a0a05; color:#ffd1bf; border-color:#e87050; }
+    .bead-group { cursor:pointer; touch-action:manipulation; }
+    .bead-group:focus-visible .bead-focus { stroke:#fff; stroke-width:2.5; }
+    @media (max-width:480px) {
+      .btn { min-height:44px; padding:4px 7px; }
+      #header { gap:2px; }
+    }
+    @media (prefers-reduced-motion:reduce) { .btn { transition:none; } }
     #credit {
-      color: #7a5a30;
+      color: #b7955d;
       font-size: 0.7em;
       margin-top: 6px;
-      opacity: 0.8;
+      opacity: 1;
       flex-shrink: 0;
       text-align: center;
     }
     #credit a {
-      color: #a07840;
+      color: #d3b777;
       text-decoration: none;
     }
     #credit a:hover { text-decoration: underline; }
@@ -180,7 +204,10 @@
 </head>
 <body>
   <div id="header">
-    <h1 id="title">百玉そろばん</h1>
+    <div id="title-row">
+      <h1 id="title">百玉そろばん</h1>
+      <span data-edu-feedback="edu-app-2" data-edu-title="百玉そろばんアプリ" data-edu-version="20261229" data-edu-icon-only></span>
+    </div>
 
     <!-- アプリモード -->
     <div id="app-mode-bar">
@@ -218,16 +245,17 @@
       <button class="btn demo-btn" id="bunkai-btn">分解</button>
       <button class="btn demo-btn" id="kaidan-btn">階段</button>
       <button class="btn demo-btn" id="gousei-btn">合成</button>
+      <button class="btn" id="demo-stop" disabled>とめる</button>
     </div>
-  <span data-edu-feedback="edu-app-2" data-edu-title="百玉そろばんアプリ" data-edu-version="7d71e85"></span>
+      <div id="count-help"><button type="button" class="btn" id="minus-btn" aria-label="数を減らす">− へらす</button><span id="count-display" aria-live="polite" aria-atomic="true">0</span><button type="button" class="btn" id="plus-btn" aria-label="数を増やす">＋ ふやす</button></div>
+      <div id="demo-status" role="status" aria-live="polite"></div>
   </div>
 
   <div id="svg-wrap">
-    <svg id="soroban"></svg>
-    <div id="count-display">0</div>
+    <svg id="soroban" aria-label="10段、各段10個の珠"></svg>
     <div id="count-tap-area">
-      <div id="tap-left"></div>
-      <div id="tap-right"></div>
+      <button type="button" id="tap-left" class="count-zone" tabindex="-1" aria-label="数を減らす"></button>
+      <button type="button" id="tap-right" class="count-zone" tabindex="-1" aria-label="数を増やす"></button>
     </div>
   </div>
   <p id="credit">※音声は「あみたろの声素材工房（<a href="https://amitaro.net/" target="_blank">https://amitaro.net/</a>）」より</p>
@@ -248,7 +276,10 @@
     let voiceOn   = true;
     let countUnit = 1;       // 数唱モードで玉1個あたりのカウント単位 1|10|100
     let demoRunning = false; // 分解/階段/合成のアニメ実行中フラグ
-    let demoStopped = false; // タップによる中断フラグ
+    let demoGeneration = 0; // 古い非同期デモを無効化する世代番号
+    let currentLayout = null;
+    const customRows = new Set();
+    let focusedBead = [0,0];
 
     // ----------------------------------------------------------------
     // タップ間隔の計測（音声速度の自動調整用）
@@ -266,14 +297,14 @@
       lastTapTime = now;
     }
 
+    function resetTapRate() { lastTapTime=0; tapIntervalMs=2000; }
+
     // タップ間隔に基づいてSpeechSynthesisのrateを決定
-    // 間隔が短いほど速く読む（最大rate=3.0）
+    // 間隔が短くても聞き取れる範囲の速度にする。
     function calcSpeechRate() {
-      if (tapIntervalMs > 1500) return 1.0;
-      if (tapIntervalMs > 800)  return 1.5;
-      if (tapIntervalMs > 400)  return 2.2;
-      if (tapIntervalMs > 200)  return 2.7;
-      return 3.0;
+      if (tapIntervalMs > 1200) return 1.0;
+      if (tapIntervalMs > 650)  return 1.18;
+      return 1.4;
     }
 
     // ----------------------------------------------------------------
@@ -287,6 +318,8 @@
     }
     function updateCountDisplay() {
       document.getElementById("count-display").textContent = getDisplayCount();
+      document.getElementById("minus-btn").disabled = getCount() === 0;
+      document.getElementById("plus-btn").disabled = getCount() === ROWS*N;
     }
 
     // ----------------------------------------------------------------
@@ -295,11 +328,14 @@
     document.getElementById("sfx-btn").addEventListener("click", () => {
       sfxOn = !sfxOn;
       document.getElementById("sfx-btn").classList.toggle("active", sfxOn);
+      document.getElementById("sfx-btn").setAttribute("aria-pressed",String(sfxOn));
+      if (!sfxOn) clearKnocks();
     });
     document.getElementById("voice-btn").addEventListener("click", () => {
       voiceOn = !voiceOn;
       document.getElementById("voice-btn").classList.toggle("active", voiceOn);
-      if (!voiceOn && window.speechSynthesis) window.speechSynthesis.cancel();
+      document.getElementById("voice-btn").setAttribute("aria-pressed",String(voiceOn));
+      if (!voiceOn) stopVoice();
     });
 
     // ----------------------------------------------------------------
@@ -307,29 +343,34 @@
     // ----------------------------------------------------------------
     document.querySelectorAll(".app-btn").forEach(btn => {
       btn.addEventListener("click", () => {
+        if (appMode === btn.dataset.app) return;
+        stopDemo(); stopVoice(); clearKnocks();
+        resetTapRate();
         appMode = btn.dataset.app;
-        document.querySelectorAll(".app-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
+        document.querySelectorAll(".app-btn").forEach(b => { b.classList.toggle("active",b===btn); b.setAttribute("aria-pressed",String(b===btn)); });
         const countDisp = document.getElementById("count-display");
         const tapArea   = document.getElementById("count-tap-area");
         const allBtn    = document.querySelector(".btn[data-mode='all']");
         const unitBar   = document.getElementById("count-unit-bar");
         const demoBar   = document.getElementById("demo-bar");
+        document.getElementById("count-help").style.display = appMode==="count" ? "flex" : "none";
+        if(appMode==="count")svg.setAttribute("aria-hidden","true");else svg.removeAttribute("aria-hidden");
+        beadEls.flat().forEach(({g})=>g.setAttribute("tabindex","-1"));
+        if(appMode!=="count") beadEls[focusedBead[0]]?.[focusedBead[1]]?.g.setAttribute("tabindex","0");
         if (appMode === "count") {
           countDisp.style.display = "block";
           tapArea.style.display   = "block";
           unitBar.style.display   = "flex";
           demoBar.style.display   = "none";
           for (let r = 0; r < ROWS; r++) leftCount[r] = 0;
-          const L = calcLayout();
+          const L = currentLayout || calcLayout();
           for (let r = 0; r < ROWS; r++) animateRow(r, L, 200, false);
           updateCountDisplay();
           allBtn.classList.add("count-disabled");
           allBtn.disabled = true;
           if (moveMode === "all") {
             moveMode = 1;
-            document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
-            document.querySelector(".btn[data-mode='1']").classList.add("active");
+            document.querySelectorAll(".mode-btn").forEach(b => { const selected=b.dataset.mode==="1"; b.classList.toggle("active",selected); b.setAttribute("aria-pressed",String(selected)); });
           }
         } else if (appMode === "demo") {
           countDisp.style.display = "none";
@@ -346,6 +387,8 @@
           allBtn.classList.remove("count-disabled");
           allBtn.disabled = false;
         }
+        clearTimeout(resizeTimer);
+        build();
       });
     });
 
@@ -356,18 +399,13 @@
     document.querySelectorAll(".mode-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         const raw = btn.dataset.mode;
-        moveMode = raw === "all" ? "all" : parseInt(raw);
-        document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
+        const nextMode = raw === "all" ? "all" : parseInt(raw);
+        if (moveMode === nextMode) return;
+        stopDemo(); stopVoice(); clearKnocks(); resetTapRate();
+        moveMode = nextMode;
+        document.querySelectorAll(".mode-btn").forEach(b => { b.classList.toggle("active",b===btn); b.setAttribute("aria-pressed",String(b===btn)); });
         const text = modeSpeech[raw];
-        if (text && voiceOn && window.speechSynthesis) {
-          window.speechSynthesis.cancel();
-          setTimeout(() => {
-            const utt = new SpeechSynthesisUtterance(text);
-            utt.lang = "ja-JP"; utt.rate = 1.0; utt.pitch = 1.0;
-            window.speechSynthesis.speak(utt);
-          }, 16);
-        }
+        if (text) speakText(text,1);
       });
     });
 
@@ -376,11 +414,13 @@
     // ----------------------------------------------------------------
     document.querySelectorAll(".unit-btn").forEach(btn => {
       btn.addEventListener("click", () => {
-        countUnit = parseInt(btn.dataset.unit);
-        document.querySelectorAll(".unit-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
+        const nextUnit = parseInt(btn.dataset.unit);
+        if (countUnit === nextUnit) return;
+        stopVoice(); clearKnocks(); resetTapRate();
+        countUnit = nextUnit;
+        document.querySelectorAll(".unit-btn").forEach(b => { b.classList.toggle("active",b===btn); b.setAttribute("aria-pressed",String(b===btn)); });
         for (let r = 0; r < ROWS; r++) leftCount[r] = 0;
-        const L = calcLayout();
+        const L = currentLayout || calcLayout();
         for (let r = 0; r < ROWS; r++) animateRow(r, L, 200, false);
         updateCountDisplay();
         speakUnitLabel(countUnit);
@@ -403,6 +443,8 @@
       runGousei();
     });
 
+    document.getElementById("demo-stop").addEventListener("click",()=>stopDemo());
+
     // ----------------------------------------------------------------
     // レイアウト計算
     // ----------------------------------------------------------------
@@ -412,17 +454,17 @@
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       // 使用可能領域：ヘッダー・クレジット・余白を差し引く
-      const availW = vw   - 8;
-      const availH = vh   - headerH - creditH - 10;
+      const availW = vw - 10;
+      const availH = vh - headerH - creditH - 14;
 
       // 玉サイズをW/H両方から正確に逆算して小さい方を採用
       const unitW = Math.min((availW - 38) / 43, (availW - 66) / 40);
       const unitH = Math.min((availH - 6 * ROWS) / (2 * ROWS + 3), (availH - 6 * ROWS - 28) / (2 * ROWS));
 
-      const R  = Math.max(8, Math.min(22, Math.floor(Math.min(unitW, unitH))));
+      const R  = Math.max(3.5, Math.min(22, Math.floor(Math.min(unitW, unitH)*10)/10));
       const S  = R * 2 + 2;
-      const PX = Math.max(14, R * 1.5);
-      const PY = Math.max(14, R * 1.5);
+      const PX = Math.max(10, R * 1.5);
+      const PY = Math.max(10, R * 1.5);
       const RH = S + 4;
       const RW = N * S * 2 - 2;
       const CW = RW + PX * 2;
@@ -450,6 +492,9 @@
     // 効果音：木と木がぶつかる音（こもった打撃感）
     // ----------------------------------------------------------------
     let audioCtx = null;
+    const knockTimers=new Set();
+    function clearKnocks(){ for(const id of knockTimers)clearTimeout(id); knockTimers.clear(); }
+    function scheduleKnock(ms){ if(!sfxOn)return; const id=setTimeout(()=>{knockTimers.delete(id);playKnock();},ms);knockTimers.add(id); }
     function playKnock() {
       if (!sfxOn) return;
       try {
@@ -555,7 +600,7 @@
 
     // 起動時に全ファイルをfetch→デコードしてキャッシュ
     async function preloadVoiceFiles() {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (!audioCtx) return;
       const promises = ALL_VOICE_FILES.map(async fname => {
         try {
           const res = await fetch(fname);
@@ -586,79 +631,101 @@
     }
 
     // ----------------------------------------------------------------
-    // AudioBufferを連続再生（隙間なし）
-    // ----------------------------------------------------------------
-    function playVoiceBuffers(fnames) {
-      if (!voiceReady || !audioCtx) return;
-      // 再生中のものを停止
-      if (currentVoiceNodes) {
-        currentVoiceNodes.forEach(n => { try { n.stop(); } catch(e){} });
-      }
-      currentVoiceNodes = [];
-
-      let when = audioCtx.currentTime;
-      for (const fname of fnames) {
-        const buf = audioBuffers[fname];
-        if (!buf) continue;
-        const src = audioCtx.createBufferSource();
-        src.buffer = buf;
-        src.connect(audioCtx.destination);
-        src.start(when);
-        when += buf.duration;
-        currentVoiceNodes.push(src);
-      }
+    // 連打でも発話を途中で切らない。通常の数唱は各数を発音し、
+    // 追いつかないときだけ待機中の数を最後の数にまとめる。
+    // 単位・モード・リセット・音声OFFでは旧世代の再生を全て破棄する。
+    let voiceGeneration = 0;
+    let activeVoice = null;
+    let pendingVoice = [];
+    let currentVoiceCancel = null;
+    let lastCountDirection = null;
+    const MAX_PENDING_COUNTS = 2;
+    function stopVoice() {
+      voiceGeneration++;
+      pendingVoice=[];
+      lastCountDirection=null;
+      const cancel=currentVoiceCancel;
+      activeVoice=null;
+      currentVoiceCancel=null;
+      if(cancel) cancel();
+      if(window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch(e) {} }
     }
-    let currentVoiceNodes = null;
-
-    // ----------------------------------------------------------------
-    // 音声読み上げ
-    // ----------------------------------------------------------------
-    function speakCount(count, up) {
-      if (!voiceOn) return;
-      if (voiceReady && count <= 100) {
-        playVoiceBuffers(getVoiceFiles(count, up));
-      } else {
-        if (!window.speechSynthesis) return;
-        window.speechSynthesis.cancel();
-        const text = count <= 100 ? countToText(count, up) : String(count);
-        const utt = new SpeechSynthesisUtterance(text);
-        utt.lang = "ja-JP"; utt.rate = calcSpeechRate();
-        window.speechSynthesis.speak(utt);
-      }
-    }
-
-    // 任意テキストを読み上げ、完了をPromiseで返す（デモ用）
-    // durationHint_ms: wavがない場合に外側でwaitする想定時間（ms）
-    function speakPhrase(text, durationHint_ms) {
-      return new Promise(resolve => {
-        if (!voiceOn) { resolve(); return; }
-        if (!window.speechSynthesis) { resolve(); return; }
-        window.speechSynthesis.cancel();
-        const utt = new SpeechSynthesisUtterance(text);
-        utt.lang  = "ja-JP";
-        utt.rate  = 0.85;   // デモは少しゆっくり
-        utt.onend = () => resolve();
-        utt.onerror = () => resolve();
-        window.speechSynthesis.speak(utt);
-        // safariなどonendが発火しない環境向けのタイムアウト保険
-        setTimeout(resolve, durationHint_ms || 3000);
+    function runBufferVoice(files, rate) {
+      if (!voiceReady || !audioCtx || audioCtx.state!=="running" || !files.every(name=>audioBuffers[name])) return null;
+      return new Promise(resolve=>{
+        const sources=[];
+        let finished=false, timer;
+        const cleanup=(ok)=>{ if(finished)return; finished=true; clearTimeout(timer); for(const src of sources){try{src.stop();src.disconnect();}catch(e){}} resolve(ok); };
+        currentVoiceCancel=()=>cleanup(false);
+        let when=audioCtx.currentTime;
+        try {
+          for (const name of files) {
+            const src=audioCtx.createBufferSource();
+            src.buffer=audioBuffers[name]; src.playbackRate.value=rate; src.connect(audioCtx.destination);
+            sources.push(src);
+          }
+          for(const src of sources){src.start(when);when+=src.buffer.duration/rate;}
+          sources.at(-1).onended=()=>cleanup(true);
+          timer=setTimeout(()=>cleanup(true),Math.ceil((when-audioCtx.currentTime)*1000)+350);
+        } catch(e) { cleanup(false); }
       });
     }
-
-    // 単位ボタン押下時の読み上げ（「1こ、いち／じゅう／ひゃく」）
-    function speakText(text, rate) {
-      if (!voiceOn) return;
-      if (!window.speechSynthesis) return;
-      window.speechSynthesis.cancel();
-      const utt = new SpeechSynthesisUtterance(text);
-      utt.lang = "ja-JP";
-      utt.rate = rate || calcSpeechRate();
-      window.speechSynthesis.speak(utt);
+    function runSpeechVoice(text,rate,timeoutMs) {
+      return new Promise(resolve=>{
+        if(!window.speechSynthesis || !window.SpeechSynthesisUtterance){resolve();return;}
+        let done=false,timer;
+        const finish=()=>{if(done)return;done=true;clearTimeout(timer);resolve();};
+        currentVoiceCancel=()=>{try{window.speechSynthesis.cancel();}catch(e){}finish();};
+        try {
+          const utt=new SpeechSynthesisUtterance(text);
+          utt.lang="ja-JP"; utt.rate=rate; utt.pitch=1;
+          utt.onend=finish; utt.onerror=finish;
+          timer=setTimeout(()=>{try{window.speechSynthesis.cancel();}catch(e){}finish();},timeoutMs);
+          window.speechSynthesis.speak(utt);
+        } catch(e){finish();}
+      });
     }
-
+    function startVoice(job) {
+      if(!voiceOn) return Promise.resolve();
+      const generation=voiceGeneration;
+      activeVoice=job;
+      let task=null;
+      if(job.count!==undefined && job.count<=100) task=runBufferVoice(getVoiceFiles(job.count,job.up),job.rate);
+      if(task)task=task.then(ok=>{
+        if(!ok&&voiceOn&&voiceGeneration===generation&&activeVoice===job)return runSpeechVoice(job.text,job.rate,job.timeoutMs||4500);
+      });
+      else task=runSpeechVoice(job.text,job.rate,job.timeoutMs||4500);
+      return task.finally(()=>{
+        if(voiceGeneration!==generation || activeVoice!==job)return;
+        currentVoiceCancel=null; activeVoice=null;
+        const next=pendingVoice.shift();
+        if(next) startVoice(next);
+      });
+    }
+    function speakCount(count, up) {
+      if(!voiceOn) return;
+      const job={count,up,text:countToText(count,up),rate:calcSpeechRate(),timeoutMs:4500};
+      if(lastCountDirection!==null && lastCountDirection!==up) pendingVoice=[];
+      lastCountDirection=up;
+      if(!activeVoice){startVoice(job);return;}
+      // 逆方向へ戻して、いま発音中の数と同じになった場合は二重に読まない。
+      if(activeVoice.count===count && pendingVoice.length===0)return;
+      if(pendingVoice.length>=MAX_PENDING_COUNTS)pendingVoice=[job];
+      else pendingVoice.push(job);
+    }
+    function speakPhrase(text, durationHint_ms) {
+      if(!voiceOn)return Promise.resolve();
+      stopVoice();
+      return startVoice({text,rate:0.85,timeoutMs:Math.max(4500,(durationHint_ms||2000)*2)});
+    }
+    function speakText(text, rate) {
+      if(!voiceOn)return;
+      stopVoice();
+      startVoice({text,rate:rate||1,timeoutMs:4500});
+    }
     function speakUnitLabel(unit) {
-      const unitText = { 1: "いち", 10: "じゅう", 100: "ひゃく" }[unit];
-      speakText("いっこ" + unitText);
+      const unitText={1:"いち",10:"じゅう",100:"ひゃく"}[unit];
+      speakText("いっこ"+unitText,1);
     }
 
     // フォールバック用テキスト変換（10000までの読み）
@@ -697,9 +764,9 @@
         const t = Math.floor(count / 10);
         const o = count % 10;
         const ot = up ? onesUp : onesDown;
-        if (o === 0) return t === 0 ? "れい" : (t === 1 ? "じゅう" : (ot[t] + "じゅう"));
+        if (o === 0) return t === 0 ? "れい" : (t === 1 ? "じゅう" : (onesStd[t] + "じゅう"));
         if (t === 0) return ot[o];
-        return (t === 1 ? "じゅう" : (ot[t] + "じゅう")) + ot[o];
+        return (t === 1 ? "じゅう" : (onesStd[t] + "じゅう")) + ot[o];
       }
 
       const thousands = Math.floor(count / 1000);
@@ -746,58 +813,34 @@
       }
     }
 
-    // 任意のcx配列を指定して行をアニメーション（分解/合成/階段用）
-    function animateRowToPositions(row, cxArray, L, animMs) {
-      const { R } = L;
-      const durSec = (animMs / 1000).toFixed(3) + "s";
-      const trans  = `cx ${durSec} cubic-bezier(0.25,0.46,0.45,0.94)`;
-      for (let i = 0; i < N; i++) {
-        if (!beadEls[row] || !beadEls[row][i]) continue;
-        const { circle, highlight, shadow } = beadEls[row][i];
-        const newCx = cxArray[i];
-        circle.style.transition    = trans;
-        highlight.style.transition = trans;
-        shadow.style.transition    = trans;
-        circle.setAttribute("cx",    newCx);
-        highlight.setAttribute("cx", newCx - R * 0.28);
-        shadow.setAttribute("cx",    newCx);
-      }
+    // 玉の形・影・当たり判定を1つのSVGグループに入れ、一緒に移動させる。
+    const beadEls=[];
+    function moveBead(el,cx,animMs) {
+      const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.g.style.transition=reduced||!animMs?"none":`transform ${animMs}ms cubic-bezier(.25,.46,.45,.94)`;
+      el.g.style.transform=`translate(${cx}px,${el.cy}px)`;
     }
-
-    // ----------------------------------------------------------------
-    // 行アニメーション
-    // ----------------------------------------------------------------
-    const beadEls = [];
-
-    function animateRow(row, L, animMs, hitSound) {
-      const { R } = L;
-      const durSec = (animMs / 1000).toFixed(3) + "s";
-      const trans  = `cx ${durSec} cubic-bezier(0.25,0.46,0.45,0.94)`;
-      for (let i = 0; i < N; i++) {
-        if (!beadEls[row] || !beadEls[row][i]) continue;
-        const { circle, highlight, shadow } = beadEls[row][i];
-        const newCx = calcX(row, i, L);
-        circle.style.transition    = trans;
-        highlight.style.transition = trans;
-        shadow.style.transition    = trans;
-        circle.setAttribute("cx",    newCx);
-        highlight.setAttribute("cx", newCx - R * 0.28);
-        shadow.setAttribute("cx",    newCx);
-      }
-      if (hitSound) setTimeout(playKnock, animMs);
+    function updateBeadLabels(row) {
+      if(!beadEls[row])return;
+      beadEls[row].forEach(({g},i)=>g.setAttribute("aria-label",`${row+1}だんめ ${i+1}こめ、${i<leftCount[row]?"ひだり":"みぎ"}`));
+    }
+    function animateRowToPositions(row,cxArray,L,animMs){
+      customRows.add(row);
+      for(let i=0;i<N;i++)if(beadEls[row]?.[i])moveBead(beadEls[row][i],cxArray[i],animMs);
+    }
+    function animateRow(row,L,animMs,hitSound){
+      customRows.delete(row);
+      for(let i=0;i<N;i++)if(beadEls[row]?.[i])moveBead(beadEls[row][i],calcX(row,i,L),animMs);
+      updateBeadLabels(row);
+      if(hitSound)scheduleKnock(animMs);
     }
 
     // ----------------------------------------------------------------
     // 自由移動モード：玉タップ処理
     // ----------------------------------------------------------------
     function handleBeadTap(row, physIdx) {
-      if (demoRunning) {
-        // デモ中のタップ → 中断
-        demoStopped = true;
-        demoRunning = false;
-        if (window.speechSynthesis) window.speechSynthesis.cancel();
-        return;
-      }
+      if (demoRunning) { stopDemo(); return; }
+      if(customRows.size) normalizeCustomRows();
       const lc = leftCount[row];
       let newLc;
       const isLeft = physIdx < lc;
@@ -817,7 +860,7 @@
       }
       if (newLc === lc) return;
       leftCount[row] = newLc;
-      const L = calcLayout();
+      const L = currentLayout || calcLayout();
       animateRow(row, L, Math.min(220, Math.max(60, Math.abs(newLc - lc) * 22)), true);
     }
 
@@ -825,8 +868,8 @@
     // 数唱モード：左右タップ処理
     // ----------------------------------------------------------------
     function handleCountTap(direction) {
-      recordTap();
-
+      if(appMode!=="count")return;
+      ensureAudioAndPreload();
       const current = getCount();
       let target;
 
@@ -863,6 +906,7 @@
       target = Math.max(0, Math.min(100, target));
       if (target === current) return;
 
+      recordTap();
       applyCountDelta(target - current, direction === "right");
     }
 
@@ -870,7 +914,7 @@
     // delta 分だけ玉を移動
     // ----------------------------------------------------------------
     function applyCountDelta(delta, isUp) {
-      const L = calcLayout();
+      const L = currentLayout || calcLayout();
       const affectedRows = new Set();
       let remaining = Math.abs(delta);
 
@@ -897,27 +941,23 @@
       const animMs   = Math.min(220, Math.max(60, Math.abs(delta) * 22));
       affectedRows.forEach(row => animateRow(row, L, animMs, false));
 
-      const newCount = getDisplayCount();
-      setTimeout(() => {
-        playKnock();
-        speakCount(newCount, isUp);
-      }, animMs);
-
+      const newCount=getDisplayCount();
       updateCountDisplay();
+      scheduleKnock(animMs);
+      speakCount(newCount,isUp);
     }
 
     // ----------------------------------------------------------------
     // タップエリアのイベント登録
     // ----------------------------------------------------------------
     function setupCountTapArea() {
-      function onRight(e) { e.preventDefault(); handleCountTap("right"); }
-      function onLeft(e)  { e.preventDefault(); handleCountTap("left");  }
-      const tapR = document.getElementById("tap-right");
-      const tapL = document.getElementById("tap-left");
-      tapR.addEventListener("click",    onRight);
-      tapR.addEventListener("touchend", onRight, {passive: false});
-      tapL.addEventListener("click",    onLeft);
-      tapL.addEventListener("touchend", onLeft,  {passive: false});
+      // native click covers mouse, touch, keyboard without double-counting touchend + click.
+      for(const id of ["tap-right","plus-btn"]) document.getElementById(id).addEventListener("click",()=>handleCountTap("right"));
+      for(const id of ["tap-left","minus-btn"]) document.getElementById(id).addEventListener("click",()=>handleCountTap("left"));
+      document.getElementById("svg-wrap").addEventListener("keydown",e=>{
+        if(appMode!=="count"||!["ArrowLeft","ArrowRight"].includes(e.key))return;
+        e.preventDefault();handleCountTap(e.key==="ArrowRight"?"right":"left");
+      });
     }
 
     // ----------------------------------------------------------------
@@ -926,8 +966,32 @@
     function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
 
     // ----------------------------------------------------------------
-    // デモ共通：全段を右端にリセット（leftCount=0）
+    // デモ共通：世代番号・停止操作で古い非同期処理を無効化する
     // ----------------------------------------------------------------
+    function setDemoRunning(active,label="") {
+      demoRunning=active;
+      document.getElementById("demo-stop").disabled=!active;
+      document.querySelectorAll(".demo-btn").forEach(btn=>{btn.disabled=active;btn.classList.toggle("running",active&&btn.id===label+"-btn");});
+      document.getElementById("demo-status").textContent=active?"さいせいちゅう":"";
+    }
+    function normalizeCustomRows() {
+      const L=currentLayout||calcLayout();
+      for(const r of [...customRows])animateRow(r,L,0,false);
+    }
+    function stopDemo() {
+      const wasRunning=demoRunning;
+      demoGeneration++;
+      if(wasRunning){setDemoRunning(false);stopVoice();clearKnocks();}
+      if(customRows.size)normalizeCustomRows();
+    }
+    function beginDemo(label){
+      stopVoice();clearKnocks();normalizeCustomRows();
+      const token=++demoGeneration;
+      setDemoRunning(true,label);
+      return token;
+    }
+    function demoValid(token){return demoRunning&&token===demoGeneration&&appMode==="demo";}
+    function endDemo(token){if(demoValid(token))setDemoRunning(false);}
     function resetAllToRight(L, animMs) {
       for (let r = 0; r < ROWS; r++) leftCount[r] = 0;
       for (let r = 0; r < ROWS; r++) animateRow(r, L, animMs, false);
@@ -964,21 +1028,22 @@
     // ----------------------------------------------------------------
     async function runBunkai() {
       if (demoRunning) return;
-      demoRunning = true;
-      demoStopped = false;
-      const L = calcLayout();
+      if(appMode!=="demo")return;
+      const token=beginDemo("bunkai");
+      const L=currentLayout||calcLayout();
       const { R, S, PX, RW } = L;
       const ANIM = 350;
       const leftEdge  = PX + R;
       const rightEdge = PX + RW - R;
 
       await speakPhrase("じゅうのぶんかい", 2200);
-      if (demoStopped) { demoRunning = false; return; }
+      if(!demoValid(token))return;
       await wait(300);
+      if(!demoValid(token))return;
 
       moveAllToCenter(L, ANIM);
       await wait(ANIM + 300);
-      if (demoStopped) { demoRunning = false; return; }
+      if(!demoValid(token))return;
 
       for (let row = 0; row < ROWS; row++) {
         const left      = row + 1;
@@ -987,7 +1052,7 @@
         const rightWord = NUMS_JP_DOWN[right];
 
         await speakPhrase("じゅうは", 700);
-        if (demoStopped) { demoRunning = false; return; }
+        if(!demoValid(token))return;
 
         {
           const cxArray = Array.from({length: N}, (_, i) => {
@@ -996,10 +1061,11 @@
           });
           animateRowToPositions(row, cxArray, L, ANIM);
           leftCount[row] = left;
-          setTimeout(playKnock, ANIM - 60);
+          updateBeadLabels(row);
+          scheduleKnock(ANIM - 60);
         }
-        await speakPhrase(leftWord + "と", 800);
-        if (demoStopped) { demoRunning = false; return; }
+        await Promise.all([speakPhrase(leftWord + "と", 800),wait(ANIM)]);
+        if(!demoValid(token))return;
 
         {
           const cxArray = Array.from({length: N}, (_, i) => {
@@ -1008,15 +1074,15 @@
             return rightEdge - rIdx * S;
           });
           animateRowToPositions(row, cxArray, L, ANIM);
-          if (right > 0) setTimeout(playKnock, ANIM - 60);
+          if (right > 0) scheduleKnock(ANIM - 60);
         }
-        await speakPhrase(rightWord, 700);
-        if (demoStopped) { demoRunning = false; return; }
+        await Promise.all([speakPhrase(rightWord, 700),wait(ANIM)]);
+        if(!demoValid(token))return;
         await wait(300);
-        if (demoStopped) { demoRunning = false; return; }
+        if(!demoValid(token))return;
       }
 
-      demoRunning = false;
+      endDemo(token);
     }
 
     // ----------------------------------------------------------------
@@ -1024,18 +1090,19 @@
     // ----------------------------------------------------------------
     async function runKaidan() {
       if (demoRunning) return;
-      demoRunning = true;
-      demoStopped = false;
-      const L = calcLayout();
+      if(appMode!=="demo")return;
+      const token=beginDemo("kaidan");
+      const L=currentLayout||calcLayout();
       const ANIM = 300;
 
       resetAllToRight(L, ANIM);
       await wait(ANIM + 200);
-      if (demoStopped) { demoRunning = false; return; }
+      if(!demoValid(token))return;
 
       await speakPhrase("じゅうのかいだん", 2200);
-      if (demoStopped) { demoRunning = false; return; }
+      if(!demoValid(token))return;
       await wait(300);
+      if(!demoValid(token))return;
 
       for (let row = 0; row < ROWS; row++) {
         const num     = row + 1;
@@ -1043,15 +1110,15 @@
 
         leftCount[row] = num;
         animateRow(row, L, ANIM, false);
-        setTimeout(playKnock, ANIM);
+        scheduleKnock(ANIM);
 
-        await speakPhrase(numWord, 1000);
-        if (demoStopped) { demoRunning = false; return; }
+        await Promise.all([speakPhrase(numWord, 1000),wait(ANIM)]);
+        if(!demoValid(token))return;
         await wait(250);
-        if (demoStopped) { demoRunning = false; return; }
+        if(!demoValid(token))return;
       }
 
-      demoRunning = false;
+      endDemo(token);
     }
 
     // ----------------------------------------------------------------
@@ -1059,21 +1126,22 @@
     // ----------------------------------------------------------------
     async function runGousei() {
       if (demoRunning) return;
-      demoRunning = true;
-      demoStopped = false;
-      const L = calcLayout();
+      if(appMode!=="demo")return;
+      const token=beginDemo("gousei");
+      const L=currentLayout||calcLayout();
       const ANIM = 350;
 
       // 1. 階段状態にする
       for (let r = 0; r < ROWS; r++) leftCount[r] = r + 1;
       for (let r = 0; r < ROWS; r++) animateRow(r, L, ANIM, false);
       await wait(ANIM + 300);
-      if (demoStopped) { demoRunning = false; return; }
+      if(!demoValid(token))return;
 
       // 2. タイトル読み上げ
       await speakPhrase("じゅうのごうせい", 2200);
-      if (demoStopped) { demoRunning = false; return; }
+      if(!demoValid(token))return;
       await wait(300);
+      if(!demoValid(token))return;
 
       // 3. 各段
       for (let row = 0; row < ROWS; row++) {
@@ -1090,30 +1158,31 @@
         });
         animateRowToPositions(row, cxLeft, L, ANIM);
 
-        const rightDelay = 650;
-        setTimeout(() => {
-          if (!demoStopped) animateRowToPositions(row, cxCenter, L, ANIM);
-        }, rightDelay);
-
-        await speakPhrase(`${leftWord}と、${rightWord}で、じゅう`, 2200);
-        if (demoStopped) { demoRunning = false; return; }
+        const speech=speakPhrase(`${leftWord}と、${rightWord}で、じゅう`, 2200);
+        await wait(650);
+        if(!demoValid(token))return;
+        animateRowToPositions(row,cxCenter,L,ANIM);
+        scheduleKnock(ANIM);
+        await Promise.all([speech,wait(ANIM)]);
+        if(!demoValid(token))return;
         await wait(400);
-        if (demoStopped) { demoRunning = false; return; }
+        if(!demoValid(token))return;
       }
 
-      demoRunning = false;
+      endDemo(token);
     }
 
     // ----------------------------------------------------------------
     // リセット
     // ----------------------------------------------------------------
     document.getElementById("reset-btn").addEventListener("click", () => {
-      const anyMoved = leftCount.some(v => v > 0);
-      for (let r = 0; r < ROWS; r++) leftCount[r] = 0;
-      const L = calcLayout();
-      for (let r = 0; r < ROWS; r++) animateRow(r, L, 200, false);
-      if (anyMoved) setTimeout(playKnock, 210);
-      if (appMode === "count") setTimeout(updateCountDisplay, 220);
+      stopDemo();stopVoice();clearKnocks();resetTapRate();
+      const anyMoved=leftCount.some(v=>v>0);
+      for(let r=0;r<ROWS;r++)leftCount[r]=0;
+      const L=currentLayout||calcLayout();
+      for(let r=0;r<ROWS;r++)animateRow(r,L,200,false);
+      if(anyMoved)scheduleKnock(200);
+      if(appMode==="count")updateCountDisplay();
     });
 
     // ----------------------------------------------------------------
@@ -1123,28 +1192,11 @@
     const title = document.getElementById("title");
 
     function build() {
-      const L = calcLayout();
-      const { R, S, PX, PY, RH, RW, CW, CH, TS, BS } = L;
+      const hadBeadFocus=svg.contains(document.activeElement);
+      const L=calcLayout(); currentLayout=L;
+      const { R,S,PX,PY,RH,RW,CW,CH }=L;
+      customRows.clear();
 
-      title.style.fontSize = TS + "px";
-      title.style.marginBottom = Math.max(1, TS * 0.12) + "px";
-      document.getElementById("app-mode-bar").style.marginBottom   = Math.max(1, TS * 0.12) + "px";
-      document.getElementById("ctrl-bar").style.marginBottom       = Math.max(1, TS * 0.12) + "px";
-      document.getElementById("count-unit-bar").style.marginBottom = Math.max(1, TS * 0.12) + "px";
-      document.getElementById("demo-bar").style.marginBottom       = Math.max(1, TS * 0.12) + "px";
-      document.querySelectorAll(".btn").forEach(btn => {
-        btn.style.fontSize     = BS + "px";
-        btn.style.padding      = `${BS*0.28}px ${BS*0.55}px`;
-        btn.style.borderRadius = Math.max(3, BS*0.38) + "px";
-      });
-      document.querySelectorAll(".label").forEach(el => {
-        el.style.fontSize = BS + "px";
-      });
-      document.getElementById("count-display").style.fontSize = Math.max(16, R * 1.6) + "px";
-      // クレジットフォントサイズも動的に
-      const credit = document.getElementById("credit");
-      credit.style.fontSize  = Math.max(8, Math.min(11, R * 0.55)) + "px";
-      credit.style.marginTop = "2px";
 
       svg.setAttribute("width",   CW);
       svg.setAttribute("height",  CH);
@@ -1205,35 +1257,45 @@
           const cx = calcX(row, i, L);
           const cy = ry;
 
-          const g = svgEl("g",{class:"bead-group"},svg);
-          const shadow = svgEl("ellipse",{
-            cx, cy:cy+R*0.55, rx:R*0.85, ry:R*0.28, fill:shadowColor},g);
-          const circle = svgEl("circle",{
-            cx, cy, r:R, fill:`url(#${gradId})`,
-            stroke:strokeColor,"stroke-width":Math.max(1,R*0.07)},g);
-          const highlight = svgEl("ellipse",{
-            cx:cx-R*0.28, cy:cy-R*0.3, rx:R*0.38, ry:R*0.22,
-            fill:"rgba(255,255,255,0.55)",style:"pointer-events:none"},g);
-
-          beadEls[row][i] = { circle, highlight, shadow };
-
-          ;(function(r, idx) {
-            function onTap(e) {
-              if (appMode === "count") return;
-              e.preventDefault();
-              handleBeadTap(r, idx);
-            }
-            g.addEventListener("click",    onTap);
-            g.addEventListener("touchend", onTap, {passive:false});
-          })(row, i);
+          const g=svgEl("g",{class:"bead-group",role:"button",tabindex:appMode!=="count"&&row===focusedBead[0]&&i===focusedBead[1]?"0":"-1","data-row":row,"data-index":i,"aria-label":`${row+1}だんめ ${i+1}こめ、${i<leftCount[row]?"ひだり":"みぎ"}`},svg);
+          // 横棒に通したそろばん珠の断面。中央はふっくら、両端は短い平らな面。
+          // 当たり判定は見た目と別に矩形を残すため、細い先端でも押しやすい。
+          svgEl("rect",{x:-S/2,y:-RH/2,width:S,height:RH,fill:"transparent",rx:2,class:"bead-focus",stroke:"transparent"},g);
+          svgEl("ellipse",{cx:0,cy:R*.62,rx:R*.82,ry:R*.23,fill:shadowColor,"pointer-events":"none"},g);
+          const x=R*.88,y=R*.94;
+          const d=`M ${-x} ${-R*.18} Q ${-x} ${-R*.26} ${-R*.68} ${-R*.39} L ${-R*.12} ${-y} Q 0 ${-R*1.04} ${R*.12} ${-y} L ${R*.68} ${-R*.39} Q ${x} ${-R*.26} ${x} ${-R*.18} L ${x} ${R*.18} Q ${x} ${R*.26} ${R*.68} ${R*.39} L ${R*.12} ${y} Q 0 ${R*1.04} ${-R*.12} ${y} L ${-R*.68} ${R*.39} Q ${-x} ${R*.26} ${-x} ${R*.18} Z`;
+          svgEl("path",{d,fill:`url(#${gradId})`,stroke:strokeColor,"stroke-width":Math.max(.75,R*.07),"pointer-events":"none"},g);
+          svgEl("path",{d:`M ${-R*.13} ${-R*.70} Q ${-R*.38} ${-R*.35} ${-R*.58} ${-R*.21}`,fill:"none",stroke:"rgba(255,255,255,.59)","stroke-width":Math.max(.9,R*.13),"stroke-linecap":"round","pointer-events":"none"},g);
+          beadEls[row][i]={g,cy};
+          moveBead(beadEls[row][i],cx,0);
+          function focusHere(){
+            beadEls[focusedBead[0]]?.[focusedBead[1]]?.g.setAttribute("tabindex","-1");
+            focusedBead=[row,i];g.setAttribute("tabindex","0");
+          }
+          g.addEventListener("focus",focusHere);
+          g.addEventListener("click",()=>{
+            if(appMode==="count")return;
+            ensureAudioAndPreload();focusHere();handleBeadTap(row,i);
+          });
+          g.addEventListener("keydown",e=>{
+            if(appMode==="count")return;
+            if(e.key==="Enter"||e.key===" "){e.preventDefault();ensureAudioAndPreload();handleBeadTap(row,i);return;}
+            const delta={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]}[e.key];
+            if(!delta)return;
+            e.preventDefault();
+            const nr=Math.max(0,Math.min(ROWS-1,row+delta[0]));
+            const ni=Math.max(0,Math.min(N-1,i+delta[1]));
+            beadEls[nr][ni].g.focus();
+          });
         }
       }
 
       // 台脚
-      svgEl("rect",{x:CW*0.2, y:CH-6,width:CW*0.18,height:14,rx:3,
+      svgEl("rect",{x:CW*0.2, y:CH-6,width:CW*0.18,height:6,rx:3,
         fill:"url(#woodGrad)",stroke:"#3a1f0a","stroke-width":1.5},svg);
-      svgEl("rect",{x:CW*0.62,y:CH-6,width:CW*0.18,height:14,rx:3,
+      svgEl("rect",{x:CW*0.62,y:CH-6,width:CW*0.18,height:6,rx:3,
         fill:"url(#woodGrad)",stroke:"#3a1f0a","stroke-width":1.5},svg);
+      if(hadBeadFocus&&appMode!=="count")beadEls[focusedBead[0]][focusedBead[1]].g.focus();
     }
 
     // ----------------------------------------------------------------
@@ -1242,41 +1304,24 @@
     setupCountTapArea();
     // AudioContextはユーザー操作後に生成が必要なブラウザもある
     // → 最初のタップで audioCtx を生成し、その直後にプリロード開始
-    let voicePreloadStarted = false;
-    let speechWarmupDone = false;
-
-    function warmupSpeechSynthesis() {
-      if (speechWarmupDone) return;
-      if (!window.speechSynthesis) return;
-      speechWarmupDone = true;
+    let voicePreloadStarted=false;
+    function ensureAudioAndPreload(){
       try {
-        const utt = new SpeechSynthesisUtterance("あ");
-        utt.lang = "ja-JP";
-        utt.rate = 1.0;
-        utt.pitch = 1.0;
-        utt.volume = 0;
-        window.speechSynthesis.speak(utt);
-      } catch (e) {}
+        const Context=window.AudioContext||window.webkitAudioContext;
+        if(!audioCtx&&Context)audioCtx=new Context();
+        if(audioCtx?.state==="suspended")audioCtx.resume().catch(()=>{});
+        if(audioCtx&&!voicePreloadStarted){voicePreloadStarted=true;preloadVoiceFiles();}
+      } catch(e) {}
     }
-
-    function ensureAudioAndPreload() {
-      if (voicePreloadStarted) return;
-      voicePreloadStarted = true;
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx && audioCtx.state === "suspended" && audioCtx.resume) {
-        audioCtx.resume().catch(() => {});
-      }
-      warmupSpeechSynthesis();
-      preloadVoiceFiles();
-    }
-    // ボタン類・タップエリアの最初の操作でプリロード開始
-    document.addEventListener("click",    ensureAudioAndPreload, { once: true });
-    document.addEventListener("touchend", ensureAudioAndPreload, { once: true });
+    document.addEventListener("pointerdown",ensureAudioAndPreload,{passive:true});
+    document.addEventListener("keydown",ensureAudioAndPreload);
+    document.querySelectorAll(".app-btn,.mode-btn,.unit-btn,.sound-btn").forEach(btn=>btn.setAttribute("aria-pressed",String(btn.classList.contains("active"))));
+    updateCountDisplay();
 
     let resizeTimer;
-    window.addEventListener("resize", () => {
+    window.addEventListener("resize",()=>{
       clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(build, 150);
+      resizeTimer=setTimeout(()=>{stopDemo();build();},100);
     });
 
     // DOMレンダリング後に正確なoffsetHeightを取得してbuild
