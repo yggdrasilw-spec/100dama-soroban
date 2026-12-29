@@ -261,7 +261,8 @@
   </div>
   <p id="credit">※音声：<a href="https://amitaro.net/" target="_blank" rel="noopener">あみたろの声素材工房</a>　効果音：<a href="https://freesound.org/people/el_boss/sounds/546120/" target="_blank" rel="noopener">el_boss（CC0）</a></p>
 
-  <script>
+  <script src="voice-speed.js"></script>
+<script>
   (function () {
     const NS   = "http://www.w3.org/2000/svg";
     const ROWS = 10;
@@ -288,24 +289,28 @@
     let lastTapTime   = 0;
     let tapIntervalMs = 2000; // 初期値：余裕あり
 
+    let lastTapIntervalMs=2000;
     function recordTap() {
       const now = Date.now();
       if (lastTapTime > 0) {
         // EMAで平滑化（最近のタップに重みをかける）
         const interval = now - lastTapTime;
+        lastTapIntervalMs=interval;
         tapIntervalMs  = tapIntervalMs * 0.5 + interval * 0.5;
       }
       lastTapTime = now;
     }
 
-    function resetTapRate() { lastTapTime=0; tapIntervalMs=2000; }
+    function resetTapRate() { lastTapTime=0; tapIntervalMs=2000; lastTapIntervalMs=2000; }
 
     // タップ間隔に基づいてSpeechSynthesisのrateを決定
     // 間隔が短くても聞き取れる範囲の速度にする。
-    function calcSpeechRate() {
-      if (tapIntervalMs > 1200) return 1.0;
-      if (tapIntervalMs > 650)  return 1.18;
-      return 1.3;
+    function calcVoiceProfile(){
+      if(lastTapIntervalMs>=500)return "normal";
+      return lastTapIntervalMs>=260?"brisk":"rapid";
+    }
+    function calcSpeechRate(){
+      return {normal:1,brisk:1.18,rapid:1.3}[calcVoiceProfile()];
     }
 
     // ----------------------------------------------------------------
@@ -563,6 +568,7 @@
 
     // AudioBufferキャッシュ
     const audioBuffers = {};
+    const preparedVoice={brisk:{},rapid:{}};
     let voiceReady = false;
 
     // 起動時に全ファイルをfetch→デコードしてキャッシュ
@@ -573,7 +579,23 @@
           const res = await fetch(fname);
           if (!res.ok) throw new Error(`404: ${fname}`);
           const ab  = await res.arrayBuffer();
-          audioBuffers[fname] = await audioCtx.decodeAudioData(ab);
+          const buffer=await audioCtx.decodeAudioData(ab);
+          buffer.__voiceFiles=fname;buffer.__profile="normal";
+          audioBuffers[fname]=buffer;
+          // Local derivatives only; original assets are unchanged.
+          if(window.SorobanVoiceSpeed){
+            for(const profile of ["brisk","rapid"]){
+              try{
+                const ch=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i));
+                const mono=new Float32Array(buffer.length);
+                for(let i=0;i<mono.length;i++)for(const c of ch)mono[i]+=c[i]/ch.length;
+                const {samples}=window.SorobanVoiceSpeed.prepare(mono,buffer.sampleRate,profile);
+                const faster=audioCtx.createBuffer(1,samples.length,buffer.sampleRate);
+                faster.getChannelData(0).set(samples);faster.__voiceFiles=fname;faster.__profile=profile;
+                preparedVoice[profile][fname]=faster;
+              }catch(e){console.warn("高速数唱の準備に失敗",fname,profile);}
+            }
+          }
         } catch(e) {
           console.warn("音声ファイル読み込み失敗:", fname, e.message);
         }
@@ -605,11 +627,13 @@
     let activeVoice = null;
     let pendingVoice = [];
     let currentVoiceCancel = null;
+    let nextVoiceTimer=null;
     let lastCountDirection = null;
     const MAX_PENDING_COUNTS = 2;
     function stopVoice() {
       voiceGeneration++;
       pendingVoice=[];
+      if(nextVoiceTimer!==null)clearTimeout(nextVoiceTimer);nextVoiceTimer=null;
       lastCountDirection=null;
       const cancel=currentVoiceCancel;
       activeVoice=null;
@@ -617,57 +641,48 @@
       if(cancel) cancel();
       if(window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch(e) {} }
     }
-    // Conjoin the already decoded parts into one WAVE: 12 = "juu" + "ni".
-    // A single media element avoids gaps and enables pitch-preserving tempo control.
-    function joinVoiceWav(files){
-      const buffers=files.map(name=>audioBuffers[name]);
-      const rate=buffers[0].sampleRate;
-      if(!rate||!buffers.every(b=>b.sampleRate===rate))throw new Error("voice sample-rate mismatch");
-      const samples=buffers.reduce((n,b)=>n+b.length,0);
-      const bytes=new ArrayBuffer(44+samples*2),v=new DataView(bytes);
-      const tag=(off,s)=>{for(let i=0;i<s.length;i++)v.setUint8(off+i,s.charCodeAt(i));};
-      tag(0,"RIFF");v.setUint32(4,36+samples*2,true);tag(8,"WAVE");tag(12,"fmt ");
-      v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);
-      v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);tag(36,"data");v.setUint32(40,samples*2,true);
-      let off=44;
-      for(const b of buffers){
-        const channels=Array.from({length:b.numberOfChannels},(_,i)=>b.getChannelData(i));
+    // Play predecoded recordings immediately at the original sample rate.
+    // Brisk/rapid profiles have shorter stable vowel regions, not higher pitch.
+    function joinVoiceBuffer(files,profile){
+      const parts=files.map(name=>preparedVoice[profile]?.[name]||audioBuffers[name]);
+      if(parts.length===1)return parts[0];
+      const rate=parts[0].sampleRate;
+      if(!parts.every(b=>b.sampleRate===rate))throw new Error("voice sample-rate mismatch");
+      const fade=Math.min(Math.round(rate*.002),Math.floor(Math.min(...parts.map(b=>b.length))/4));
+      const len=parts.reduce((n,b)=>n+b.length,0)-fade*(parts.length-1);
+      const result=audioCtx.createBuffer(1,len,rate),out=result.getChannelData(0);
+      let pos=0;
+      for(let k=0;k<parts.length;k++){
+        const b=parts[k],ch=Array.from({length:b.numberOfChannels},(_,i)=>b.getChannelData(i));
         for(let i=0;i<b.length;i++){
-          const x=Math.max(-1,Math.min(1,channels.reduce((sum,c)=>sum+c[i],0)/channels.length));
-          v.setInt16(off,x<0?x*32768:x*32767,true);off+=2;
+          const sample=ch.reduce((n,c)=>n+c[i],0)/ch.length;
+          if(k>0&&i<fade){const f=(i+1)/(fade+1);out[pos+i]=out[pos+i]*(1-f)+sample*f;}
+          else out[pos+i]=sample;
         }
+        pos+=b.length-fade;
       }
-      return {blob:new Blob([bytes],{type:"audio/wav"}),duration:samples/rate};
+      result.__voiceFiles=files.join("|");result.__profile=profile;return result;
     }
-    function runBufferVoice(files, requestedRate) {
+    function runBufferVoice(files, profile) {
       if(!voiceReady||!audioCtx||audioCtx.state!=="running"||!files.every(name=>audioBuffers[name]))return null;
-      let url,media;
+      let source,buffer;
       try{
-        const {blob,duration}=joinVoiceWav(files);
-        url=URL.createObjectURL(blob);
-        media=new Audio(url);
-        media.dataset.voiceFiles=files.join("|");
-        media.preload="auto";
-        // ブラウザにピッチ保持機能がないときは声の高さを変えず等速で読む。
-        const pitchSupported="preservesPitch" in media||"webkitPreservesPitch" in media;
-        if("preservesPitch" in media)media.preservesPitch=true;
-        if("webkitPreservesPitch" in media)media.webkitPreservesPitch=true;
-        const rate=pitchSupported?Math.max(1,Math.min(1.3,requestedRate)):1;
-        media.playbackRate=rate;
-        return new Promise(resolve=>{
-          let finished=false,timer;
-          const cleanup=ok=>{
-            if(finished)return;finished=true;clearTimeout(timer);
-            media.onended=media.onerror=null;
-            try{media.pause();media.removeAttribute("src");}catch(e){}
-            URL.revokeObjectURL(url);resolve(ok);
-          };
-          currentVoiceCancel=()=>cleanup(false);
-          media.onended=()=>cleanup(true);media.onerror=()=>cleanup(false);
-          timer=setTimeout(()=>cleanup(false),Math.ceil(duration/rate*1000)+1500);
-          try{Promise.resolve(media.play()).catch(()=>cleanup(false));}catch(e){cleanup(false);}
-        });
-      }catch(e){if(url)URL.revokeObjectURL(url);return null;}
+        buffer=joinVoiceBuffer(files,profile);
+        source=audioCtx.createBufferSource();source.buffer=buffer;
+        source.playbackRate.value=1;source.connect(audioCtx.destination);
+      }catch(e){try{source?.disconnect();}catch(_){}return null;}
+      return new Promise(resolve=>{
+        let finished=false,timer;
+        const cleanup=ok=>{
+          if(finished)return;finished=true;clearTimeout(timer);source.onended=null;
+          try{if(!ok)source.stop();source.disconnect();}catch(e){}
+          resolve(ok);
+        };
+        currentVoiceCancel=()=>cleanup(false);
+        source.onended=()=>cleanup(true);
+        timer=setTimeout(()=>cleanup(false),Math.ceil(buffer.duration*1000)+500);
+        try{source.start();}catch(e){cleanup(false);}
+      });
     }
     function runSpeechVoice(text,rate,timeoutMs) {
       return new Promise(resolve=>{
@@ -689,7 +704,7 @@
       const generation=voiceGeneration;
       activeVoice=job;
       let task=null;
-      if(job.count!==undefined && job.count<=100) task=runBufferVoice(getVoiceFiles(job.count,job.up),job.rate);
+      if(job.count!==undefined && job.count<=100) task=runBufferVoice(getVoiceFiles(job.count,job.up),job.profile||"normal");
       if(task)task=task.then(ok=>{
         if(!ok&&voiceOn&&voiceGeneration===generation&&activeVoice===job)return runSpeechVoice(job.text,job.rate,job.timeoutMs||4500);
       });
@@ -697,19 +712,37 @@
       return task.finally(()=>{
         if(voiceGeneration!==generation || activeVoice!==job)return;
         currentVoiceCancel=null; activeVoice=null;
-        const next=pendingVoice.shift();
-        if(next) startVoice(next);
+        dispatchPendingVoice();
       });
+    }
+    function dispatchPendingVoice(){
+      if(!voiceOn||activeVoice||!pendingVoice.length)return;
+      if(pendingVoice.length>1&&performance.now()-pendingVoice[0].queuedAt>Math.max(350,pendingVoice[0].interval*2))pendingVoice=[pendingVoice.at(-1)];
+      const next=pendingVoice[0];
+      // A long compound just queued in a very rapid burst is likely to be
+      // superseded by the next tap. Wait only until a bounded deadline, then
+      // play the latest number in full; never hold a queue indefinitely.
+      if(next.profile==="rapid"&&next.interval<170&&next.count>10&&next.count<100&&next.count%10!==0){
+        const wait=Math.min(160,next.interval*1.35)-(performance.now()-next.queuedAt);
+        if(wait>0){
+          nextVoiceTimer=setTimeout(()=>{
+            nextVoiceTimer=null;if(!voiceOn||activeVoice||!pendingVoice.length)return;
+            const newest=pendingVoice.at(-1);pendingVoice=[];startVoice(newest);
+          },wait);
+          return;
+        }
+      }
+      pendingVoice.shift();startVoice(next);
     }
     function speakCount(count, up) {
       if(!voiceOn) return;
-      const job={count,up,text:countToText(count,up),rate:calcSpeechRate(),timeoutMs:4500};
+      const job={count,up,text:countToText(count,up),rate:calcSpeechRate(),profile:calcVoiceProfile(),interval:lastTapIntervalMs,queuedAt:performance.now(),timeoutMs:4500};
       if(lastCountDirection!==null && lastCountDirection!==up) pendingVoice=[];
       lastCountDirection=up;
-      if(!activeVoice){startVoice(job);return;}
+      if(!activeVoice&&nextVoiceTimer===null){startVoice(job);return;}
       // 逆方向へ戻して、いま発音中の数と同じになった場合は二重に読まない。
-      if(activeVoice.count===count && pendingVoice.length===0)return;
-      if(pendingVoice.length>=MAX_PENDING_COUNTS)pendingVoice=[job];
+      if(activeVoice?.count===count && pendingVoice.length===0)return;
+      if((job.profile==="rapid"&&job.interval<170)||pendingVoice.length>=MAX_PENDING_COUNTS)pendingVoice=[job];
       else pendingVoice.push(job);
     }
     function speakPhrase(text, durationHint_ms) {

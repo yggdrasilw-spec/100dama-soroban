@@ -30,39 +30,25 @@ async function mockVoice(page){
      resume(){this.state="running";return Promise.resolve();}
      async decodeAudioData(ab){return {duration:.19,file:files.get(ab),sampleRate:44100,length:8379,numberOfChannels:1,getChannelData(){return new Float32Array(8379)}};}
      createGain(){return {gain:{value:1},connect(){},disconnect(){}};}
+     createBuffer(ch,length,sr){const data=Array.from({length:ch},()=>new Float32Array(length));return {sampleRate:sr,length,numberOfChannels:ch,duration:length/sr,getChannelData:i=>data[i]};}
      createBufferSource(){
        const ctx=this;let pending=false,started=false,timer,endTimer;
        return {buffer:null,playbackRate:{value:1},onended:null,connect(){},disconnect(){},
-         start(when=ctx.currentTime){const delay=Math.max(0,(when-ctx.currentTime)*1000);pending=true;timer=setTimeout(()=>{
-           if(!pending)return;started=true;
-           const file=this.buffer?.file;
-           if(file)events.push({type:file==="wood-knock.wav"?"knock-start":"wav-start",file,at:performance.now()});
-           endTimer=setTimeout(()=>{pending=false;if(file)events.push({type:file==="wood-knock.wav"?"knock-end":"wav-end",file,at:performance.now()});this.onended?.();},190/(this.playbackRate?.value||1));
-         },delay);},
-         stop(){if(!pending)return;pending=false;clearTimeout(timer);clearTimeout(endTimer);if(this.buffer?.file)events.push({type:this.buffer.file==="wood-knock.wav"?"knock-stop":"wav-stop",file:this.buffer.file,started,at:performance.now()});}
+         start(when=ctx.currentTime){
+           const file=this.buffer?.__voiceFiles||this.buffer?.file;
+           if(file&&file!=="wood-knock.wav"&&window.__forceWaveFailure){window.__forceWaveFailure=false;throw Error("synthetic buffer failure");}
+           const delay=Math.max(0,(when-ctx.currentTime)*1000);pending=true;
+           timer=setTimeout(()=>{
+             if(!pending)return;started=true;
+             if(file)events.push({type:file==="wood-knock.wav"?"knock-start":"wav-start",file,profile:this.buffer.__profile,rate:this.playbackRate.value,at:performance.now()});
+             endTimer=setTimeout(()=>{pending=false;if(file)events.push({type:file==="wood-knock.wav"?"knock-end":"wav-end",file,at:performance.now()});this.onended?.();},this.buffer.duration*1000/(this.playbackRate?.value||1));
+           },delay);
+         },
+         stop(){if(!pending)return;pending=false;clearTimeout(timer);clearTimeout(endTimer);const file=this.buffer?.__voiceFiles||this.buffer?.file;if(file)events.push({type:file==="wood-knock.wav"?"knock-stop":"wav-stop",file,started,at:performance.now()});}
        };
      }
    }
    window.AudioContext=Context;window.webkitAudioContext=Context;
-   // Model the one-number HTML media playback, with real pitch/tempo options
-   // observable, without depending on system output timing.
-   class VoiceMedia {
-     constructor(url){this.src=url;this.dataset={};this.preservesPitch=true;this.playbackRate=1;this.timers=[];this.active=null;this.ended=false;}
-     play(){
-       if(window.__forceWaveFailure){window.__forceWaveFailure=false;return Promise.reject(Error("synthetic media failure"));}
-       const files=this.dataset.voiceFiles.split("|"),duration=190/this.playbackRate;
-       this.ended=false;
-       files.forEach((file,i)=>{
-         this.timers.push(setTimeout(()=>{this.active=file;events.push({type:"wav-start",file,rate:this.playbackRate,pitch:this.preservesPitch,at:performance.now()});},i*duration));
-         this.timers.push(setTimeout(()=>{events.push({type:"wav-end",file,at:performance.now()});this.active=null;if(i===files.length-1){this.ended=true;this.onended?.();}},(i+1)*duration-1));
-       });
-       return Promise.resolve();
-     }
-     pause(){for(const id of this.timers)clearTimeout(id);this.timers=[];if(this.active&&!this.ended)events.push({type:"wav-stop",file:this.active,at:performance.now()});this.active=null;}
-     removeAttribute(){this.src="";}
-   }
-   window.Audio=VoiceMedia;
-
    class Utt{constructor(text){this.text=text;this.rate=1;this.volume=1;}}
    let active=null,timer=null;
    const synth={speak(u){active=u;events.push({type:"tts-start",text:u.text,at:performance.now()});timer=setTimeout(()=>{active=null;events.push({type:"tts-end",text:u.text,at:performance.now()});u.onend?.();},180/u.rate);},
@@ -153,9 +139,9 @@ async function sizeCheck(page,w,h,mode){
   await page.locator("#reset-btn").click();await page.evaluate(()=>window.__voiceEvents.length=0);
   await pressMany(page,"#tap-right",12,25);await value(page,12);await pause(1300);
   ev=await audioEvents(page);let wav=ev.filter(e=>e.type==="wav-start").map(e=>e.file);
-  check(wav[0]==="num001_02_01.wav"&&wav.at(-2)==="num010_02_02.wav"&&wav.at(-1)==="num002_02_01.wav","burst speaks first and final whole count: "+wav);
+  check(wav[0]==="num001_02_01.wav"&&wav.at(-1)==="num010_02_02.wav|num002_02_01.wav","burst speaks first and final whole count: "+wav);
   check(!ev.some(e=>e.type==="wav-stop"),"burst never cuts number audio");
-  check(ev.some(e=>e.type==="wav-start"&&e.rate>1)&&ev.filter(e=>e.type==="wav-start").every(e=>e.pitch===true&&e.rate<=1.3),"fast narration changes tempo with pitch preservation and bounded speed");
+  check(ev.some(e=>e.type==="wav-start"&&e.profile==="rapid")&&ev.filter(e=>e.type==="wav-start").every(e=>e.rate===1),"fast narration uses shorter profile at unchanged sample rate");
   await page.locator("#reset-btn").click();await page.evaluate(()=>{window.__voiceEvents.length=0;window.__forceWaveFailure=true;});
   await page.locator("#plus-btn").click();await value(page,1);await pause(380);
   check((await audioEvents(page)).some(e=>e.type==="tts-start"&&e.text==="いち"),"WAV start error falls back to intact number");
