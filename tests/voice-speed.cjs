@@ -4,23 +4,28 @@ let checks=0;
 function check(x,msg){assert(x,msg);checks++}
 function read(name){const b=fs.readFileSync(path.join(root,name));let pos=12,sr,ch,bits,data;while(pos+8<=b.length){let tag=b.toString("ascii",pos,pos+4),len=b.readUInt32LE(pos+4);pos+=8;if(tag==="fmt "){ch=b.readUInt16LE(pos+2);sr=b.readUInt32LE(pos+4);bits=b.readUInt16LE(pos+14);}if(tag==="data")data=b.subarray(pos,pos+len);pos+=len+(len%2);}assert.equal(bits,16);const a=new Float32Array(data.length/(ch*2));for(let i=0;i<a.length;i++)for(let j=0;j<ch;j++)a[i]+=data.readInt16LE((i*ch+j)*2)/32768/ch;return {a,sr};}
 let total=0,compressed=0,sprintTotal=0;const duration={};
-for(const name of names){const {a,sr}=read(name),normal=prepare(a,sr,"normal"),brisk=prepare(a,sr,"brisk"),rapid=prepare(a,sr,"rapid"),sprint=prepare(a,sr,"sprint",name);
+for(const name of names){const {a,sr}=read(name),normal=prepare(a,sr,"normal"),brisk=prepare(a,sr,"brisk"),rapid=prepare(a,sr,"rapid",name,brisk),mid=prepare(a,sr,"mid",name,rapid),fast=prepare(a,sr,"fast",name,mid),sprint=prepare(a,sr,"sprint",name,fast);
  check(normal.samples===a,"normal recording unmodified "+name);
  check(brisk.samples.length<=a.length&&rapid.samples.length<=brisk.samples.length,"monotone profile lengths "+name);
  check(rapid.samples.length>=a.length*.66,"limited compression "+name);
  check(rapid.samples.every(v=>Number.isFinite(v)&&Math.abs(v)<=1),"finite, unclipped samples "+name);
  check(rapid.cuts.every(c=>c.correlation>=.65&&c.end>c.start),"phase aligned edits "+name);
  check(rapid.original-rapid.trimmed-rapid.removed===rapid.samples.length,"exact accounting "+name);
+ check(mid.samples.length<=rapid.samples.length&&fast.samples.length<=mid.samples.length&&sprint.samples.length<=fast.samples.length,"intermediate lengths monotonic "+name);
+ check(mid.samples.every(v=>Number.isFinite(v)&&Math.abs(v)<=1)&&fast.samples.every(v=>Number.isFinite(v)&&Math.abs(v)<=1),"intermediate finite "+name);
+ check([...mid.cuts,...fast.cuts].every(c=>c.correlation>=.57&&c.end>c.start),"intermediate phase seams "+name);
  check(sprint.samples.length<=rapid.samples.length&&sprint.samples.length>=sr*.09,"sprint length safely bounded "+name);
  check(sprint.samples.every(v=>Number.isFinite(v)&&Math.abs(v)<=1),"sprint finite and unclipped "+name);
  check(sprint.cuts.every(c=>c.correlation>=.57&&c.end>c.start),"sprint seams phase aligned "+name);
  check(sprint.original-sprint.trimmed-sprint.removed===sprint.samples.length,"sprint sample accounting "+name);
- duration[name]={normal:a.length/sr,rapid:rapid.samples.length/sr,sprint:sprint.samples.length/sr,cuts:sprint.cuts.map(c=>({kind:c.kind,start:c.start/sr,end:c.end/sr})),manual:sprint.manual===true};
+ duration[name]={normal:a.length/sr,rapid:rapid.samples.length/sr,mid:mid.samples.length/sr,fast:fast.samples.length/sr,sprint:sprint.samples.length/sr,cuts:sprint.cuts.map(c=>({kind:c.kind,start:c.start/sr,end:c.end/sr})),manual:sprint.manual===true};
  total+=a.length/sr;compressed+=rapid.samples.length/sr;sprintTotal+=sprint.samples.length/sr;
 }
 check(names.length===32,"all mapped clips");
 check(compressed<total*.90,"substantial reduction across 32 clips");
  check(sprintTotal<total*.67,"sprint substantial extra compression");
+ check(Object.values(duration).filter(v=>v.mid<v.rapid&&v.mid>v.sprint).length>=22,"intermediate mid levels exist");
+ check(Object.values(duration).filter(v=>v.fast<v.mid&&v.fast>v.sprint).length>=18,"intermediate fast levels exist");
  const ichi=duration["num001_02_01.wav"],juu=duration["num010_02_02.wav"];
  check(ichi.sprint<.18&&ichi.cuts.some(c=>c.kind==="q"&&c.end-c.start>.06)&&ichi.cuts.some(c=>c.kind==="n"),"ichi shortens the closure and voiced nucleus while retaining ch");
  check(juu.sprint<.16&&juu.cuts.some(c=>c.kind==="v"&&c.end-c.start>.15),"connected juu long vowel shortened");

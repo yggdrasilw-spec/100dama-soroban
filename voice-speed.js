@@ -118,7 +118,7 @@
     "num080_02_02.wav":[634,[[10,55,23,"n"],[70,140,16,"q"],[153,244,40,"v"],[245,290,14,"q"],[300,345,23,"n"],[352,604,55,"v"]]],
     "num090_02_02.wav":[641,[[55,135,24,"v"],[140,243,28,"v"],[260,305,13,"q"],[310,373,24,"n"],[380,612,58,"v"]]]
   };
-  function sprint(input,sr,name){
+  function sprint(input,sr,name,strength=1){
     const a=input instanceof Float32Array?input:Float32Array.from(input),n=a.length;
     const plan=sprintPlans[name];
     // Never apply a timing map to a replaced/changed recording.
@@ -126,7 +126,10 @@
     const cuts=[];
     for(const [begin,end,keep,kind] of plan[1]){
       const l=ms(begin,sr),r=Math.min(n,ms(end,sr)),fade=ms(kind==="v"?4:2,sr);
-      const amount=r-l-ms(keep,sr);
+      // Shorten quiet closures sooner than voiced nuclei. Intermediate
+      // profiles scale each source-specific region rather than resample speech.
+      const mix=kind==="q"?Math.max(strength,.78):strength;
+      const amount=Math.round(Math.max(0,r-l-ms(keep,sr))*mix);
       if(amount<ms(6,sr)||r-l<fade*3)continue;
       const ideal=l+Math.round((r-l-amount-fade)*.5);
       let aPos=ideal,bPos=ideal+amount,quality=1;
@@ -157,7 +160,13 @@
     return {samples:out,original:n,trimmed:0,removed,cuts,manual:true};
   }
   function prepare(input,sr,profile,name,prior){
-    if(profile==="sprint"){const result=sprint(input,sr,name),rapid=prior||prepare(input,sr,"rapid");return result.samples.length<rapid.samples.length?result:rapid;}
+    if(["mid","fast","sprint"].includes(profile)){
+      const strength={mid:.58,fast:.82,sprint:1}[profile];
+      const previous={mid:"rapid",fast:"mid",sprint:"fast"}[profile];
+      const base=prior||prepare(input,sr,previous,name);
+      const result=sprint(input,sr,name,strength);
+      return result.samples.length<base.samples.length?result:base;
+    }
     const result=prepareProfile(input,sr,profile);
     if(profile==="rapid"){
       const brisk=prior||prepareProfile(input,sr,"brisk");

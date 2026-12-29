@@ -2,7 +2,8 @@
   "name": "100dama-soroban",
   "private": true,
   "scripts": {
-    "test": "node tests/verify-audio.cjs && node tests/bead-geometry.cjs && node tests/voice-speed.cjs && node tests/actual-audio.cjs && node tests/soroban-browser.cjs"
+    "test": "node tests/verify-audio.cjs && node tests/bead-geometry.cjs && node tests/voice-speed.cjs && node tests/actual-audio.cjs && node tests/soroban-browser.cjs",
+    "bench:pace": "node tests/bench-variable.cjs"
   },
   "devDependencies": {
     "playwright": "1.66.1"

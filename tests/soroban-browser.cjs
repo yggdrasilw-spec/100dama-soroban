@@ -148,7 +148,7 @@ async function sizeCheck(page,w,h,mode){
   ev=await audioEvents(page);let wav=ev.filter(e=>e.type==="wav-start").map(e=>e.file);
   check(wav[0]==="num001_02_01.wav"&&wav.at(-1)==="num010_02_02.wav|num002_02_01.wav","burst speaks first and final whole count: "+wav);
   check(!ev.some(e=>e.type==="wav-stop"),"burst never cuts number audio");
-  check(ev.some(e=>e.type==="wav-start"&&(e.profile==="rapid"||e.profile==="sprint"))&&ev.filter(e=>e.type==="wav-start").every(e=>e.rate===1),"fast narration uses shorter profile at unchanged sample rate");
+  check(ev.some(e=>e.type==="wav-start"&&["rapid","mid","fast","sprint"].includes(e.profile))&&ev.filter(e=>e.type==="wav-start").every(e=>e.rate===1),"fast narration uses shorter profile at unchanged sample rate");
   await page.locator("#reset-btn").click();await page.evaluate(()=>{window.__voiceEvents.length=0;window.__forceWaveFailure=true;});
   await page.locator("#plus-btn").click();await value(page,1);await pause(380);
   check((await audioEvents(page)).some(e=>e.type==="tts-start"&&e.text==="いち"),"WAV start error falls back to intact number");
