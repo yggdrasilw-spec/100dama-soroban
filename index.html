@@ -457,16 +457,16 @@
       const availW = vw - 10;
       const availH = vh - headerH - creditH - 14;
 
-      // 玉サイズをW/H両方から正確に逆算して小さい方を採用
-      const unitW = Math.min((availW - 38) / 43, (availW - 66) / 40);
+      // 珠の高さ2R、厚み1.5Rに合わせてW/Hの両方からサイズを逆算
+      const unitW = Math.min(availW / 33, (availW - 20) / 30);
       const unitH = Math.min((availH - 6 * ROWS) / (2 * ROWS + 3), (availH - 6 * ROWS - 28) / (2 * ROWS));
 
       const R  = Math.max(3.5, Math.min(22, Math.floor(Math.min(unitW, unitH)*10)/10));
-      const S  = R * 2 + 2;
+      const S  = R * 1.50; // 珠の左右の接点間の幅と、隣の珠との中心間距離を同じにする
       const PX = Math.max(10, R * 1.5);
       const PY = Math.max(10, R * 1.5);
-      const RH = S + 4;
-      const RW = N * S * 2 - 2;
+      const RH = R * 2 + 6;
+      const RW = N * S * 2;
       const CW = RW + PX * 2;
       const CH = ROWS * RH + PY * 2;
       const TS = Math.max(10, Math.min(22, R * 0.95));
@@ -788,29 +788,17 @@
     function calcX(row, physIdx, L) {
       const { R, S, PX, RW } = L;
       const lc        = leftCount[row];
-      const leftEdge  = PX + R;
-      const rightEdge = PX + RW - R;
+      const leftEdge  = PX + S / 2;
+      const rightEdge = PX + RW - S / 2;
       if (physIdx < lc) return leftEdge + physIdx * S;
       const rIdx = N - 1 - physIdx;
       return rightEdge - rIdx * S;
     }
 
-    // 中央配置：左5個・右5個が棒の中心から左右対称に並ぶ
-    // 棒の中心 = PX + RW/2
-    // 左グループ：中心の左にS*5の幅、右端が中心に接する
-    //   physIdx=0..4 → 中心 - (5-physIdx)*S + R  → 中心 - 4S + R, 中心-3S+R, ...
-    // 右グループ：中心の右にS*5の幅、左端が中心に接する
-    //   physIdx=5..9 → 中心 + (physIdx-5)*S + R  → 中心+R, 中心+S+R, ...
+    // 中央配置：10個が左右対称・接した状態で並ぶ。
     function calcXCenter(physIdx, L) {
-      const { R, S, PX, RW } = L;
-      const center = PX + RW / 2;
-      if (physIdx < 5) {
-        // 左グループ：physIdx=4が中心に最も近い
-        return center - (4 - physIdx) * S - R;
-      } else {
-        // 右グループ：physIdx=5が中心に最も近い
-        return center + (physIdx - 5) * S + R;
-      }
+      const { S, PX, RW } = L;
+      return PX + RW / 2 + (physIdx - (N - 1) / 2) * S;
     }
 
     // 玉の形・影・当たり判定を1つのSVGグループに入れ、一緒に移動させる。
@@ -1033,8 +1021,8 @@
       const L=currentLayout||calcLayout();
       const { R, S, PX, RW } = L;
       const ANIM = 350;
-      const leftEdge  = PX + R;
-      const rightEdge = PX + RW - R;
+      const leftEdge  = PX + S / 2;
+      const rightEdge = PX + RW - S / 2;
 
       await speakPhrase("じゅうのぶんかい", 2200);
       if(!demoValid(token))return;
@@ -1215,17 +1203,15 @@
         {id:"rodGrad",x1:"0%",y1:"0%",x2:"0%",y2:"100%"},defs);
       [["0%","#c8c8c8"],["35%","#e8e8e8"],["65%","#b0b0b0"],["100%","#888888"]]
         .forEach(([o,c])=>svgEl("stop",{offset:o,"stop-color":c},rodGrad));
-      // Light falls from above left. The two faces meet at a curved circumference ridge.
+      // 正面から見た珠。左右の断面は対称で、明暗は上から下へ。
       function beadGradient(id,stops){
-        const grad=svgEl("linearGradient",{id,x1:"0%",y1:"0%",x2:"100%",y2:"100%"},defs);
+        const grad=svgEl("linearGradient",{id,x1:"0%",y1:"0%",x2:"0%",y2:"100%"},defs);
         stops.forEach(([o,c])=>svgEl("stop",{offset:o,"stop-color":c},grad));
       }
-      beadGradient("beadRedLeft",[["0%","#ffbbb0"],["22%","#ef5350"],["54%","#cb2529"],["100%","#7b090d"]]);
-      beadGradient("beadRedRight",[["0%","#f98978"],["32%","#d63032"],["70%","#a0151b"],["100%","#58050a"]]);
-      beadGradient("beadRedEnd",[["0%","#f17b72"],["55%","#a8161b"],["100%","#60090c"]]);
-      beadGradient("beadYellowLeft",[["0%","#fff5bb"],["22%","#efdc5b"],["54%","#c9b522"],["100%","#81720a"]]);
-      beadGradient("beadYellowRight",[["0%","#f1e58e"],["32%","#d4bd32"],["70%","#a49611"],["100%","#625502"]]);
-      beadGradient("beadYellowEnd",[["0%","#eed875"],["55%","#b7a41a"],["100%","#686002"]]);
+      beadGradient("beadRedLeft",[["0%","#ff9689"],["22%","#ef5755"],["50%","#d92b2c"],["79%","#b61e20"],["100%","#730b10"]]);
+      beadGradient("beadRedRight",[["0%","#fc857a"],["22%","#e64d4b"],["50%","#ca262a"],["79%","#a6181b"],["100%","#68080e"]]);
+      beadGradient("beadYellowLeft",[["0%","#fff3ad"],["22%","#efe05d"],["50%","#d5bd2b"],["79%","#ad9718"],["100%","#766508"]]);
+      beadGradient("beadYellowRight",[["0%","#f5e49e"],["22%","#e2d34e"],["50%","#c6ae22"],["79%","#9f8912"],["100%","#6a5b06"]]);
 
       // フレーム
       svgEl("rect",{x:4,y:4,width:CW-4,height:CH-4,rx:8,ry:8,
@@ -1264,20 +1250,17 @@
           // 横棒に通したそろばん珠の断面。中央はふっくら、両端は短い平らな面。
           // 当たり判定は見た目と別に矩形を残すため、細い先端でも押しやすい。
           svgEl("rect",{x:-S/2,y:-RH/2,width:S,height:RH,fill:"transparent",rx:2,class:"bead-focus",stroke:"transparent"},g);
-          // 軸は横向き。縦長の円錐台2つを合わせ、中央の丸い稜線と小さな端面を描く。
-          // ヒット領域・玉の中心・移動距離は以前と同じ。
-          svgEl("ellipse",{cx:R*.06,cy:R*.83,rx:R*.59,ry:R*.16,fill:shadowColor,"pointer-events":"none"},g);
+          // 正面投影：横軸・左右対称の円錐台2つ。中心の稜はまっすぐで端面は見えない。
+          // 左右端の短い平面は隣の珠の端面にぴったり接する。
+          svgEl("ellipse",{cx:0,cy:R*.87,rx:R*.65,ry:R*.13,fill:shadowColor,"pointer-events":"none"},g);
           const visual=svgEl("g",{class:"bead-visual",transform:"scale("+R+")","pointer-events":"none"},g);
-          const x=0.73;
           const fine=Math.max(.5/R,.047);
-          const left="M 0 -.99 Q -.075 -.99 -.11 -.91 L "+(-x+.07)+" -.31 Q "+(-x)+" -.23 "+(-x)+" -.16 L "+(-x)+" .16 Q "+(-x)+" .23 "+(-x+.07)+" .31 L -.11 .91 Q -.075 .99 0 .99 C .28 .57 .28 -.57 0 -.99 Z";
-          const right="M 0 -.99 Q .075 -.99 .11 -.91 L "+(x-.08)+" -.31 Q "+x+" -.23 "+x+" -.16 L "+x+" .16 Q "+x+" .23 "+(x-.08)+" .31 L .11 .91 Q .075 .99 0 .99 C .28 .57 .28 -.57 0 -.99 Z";
+          const left="M 0 -.99 Q -.065 -.99 -.11 -.91 L -.68 -.31 Q -.75 -.24 -.75 -.16 L -.75 .16 Q -.75 .24 -.68 .31 L -.11 .91 Q -.065 .99 0 .99 Z";
+          const right="M 0 -.99 Q .065 -.99 .11 -.91 L .68 -.31 Q .75 -.24 .75 -.16 L .75 .16 Q .75 .24 .68 .31 L .11 .91 Q .065 .99 0 .99 Z";
           svgEl("path",{d:left,fill:"url(#"+prefix+"Left)",stroke:strokeColor,"stroke-width":fine,"stroke-linejoin":"round"},visual);
           svgEl("path",{d:right,fill:"url(#"+prefix+"Right)",stroke:strokeColor,"stroke-width":fine,"stroke-linejoin":"round"},visual);
-          svgEl("ellipse",{cx:x-.03,cy:0,rx:.075,ry:.21,fill:"url(#"+prefix+"End)",stroke:strokeColor,"stroke-width":fine*.7},visual);
-          svgEl("path",{d:"M 0 -.99 C .28 -.57 .28 .57 0 .99",fill:"none",stroke:"rgba(75,26,5,.49)","stroke-width":fine*1.12},visual);
-          svgEl("path",{d:"M -.025 -.91 C .23 -.52 .23 .43 -.025 .88",fill:"none",stroke:"rgba(255,248,204,.66)","stroke-width":Math.max(.65/R,.062),"stroke-linecap":"round"},visual);
-          svgEl("path",{d:"M -.13 -.74 L "+(-x+.14)+" -.29",fill:"none",stroke:"rgba(255,255,235,.5)","stroke-width":Math.max(.6/R,.07),"stroke-linecap":"round"},visual);
+          svgEl("path",{d:"M 0 -.91 L 0 .91",fill:"none",stroke:"rgba(255,248,204,.55)","stroke-width":Math.max(.55/R,.05),"stroke-linecap":"round"},visual);
+          svgEl("path",{d:"M -.14 -.72 L -.63 -.3 M .14 -.72 L .63 -.3",fill:"none",stroke:"rgba(255,255,235,.38)","stroke-width":Math.max(.5/R,.045),"stroke-linecap":"round"},visual);
           beadEls[row][i]={g,cy};
           moveBead(beadEls[row][i],cx,0);
           function focusHere(){
