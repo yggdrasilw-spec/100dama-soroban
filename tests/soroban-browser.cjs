@@ -151,7 +151,7 @@ async function sizeCheck(page,w,h,mode){
    const {page,errs}=await open(390,844,{hasTouch:true,isMobile:true});
    await page.locator("#sfx-btn").tap();await page.locator("#voice-btn").tap();
    const g=page.locator(".bead-group").first();await g.tap();check((await g.getAttribute("aria-label")).includes("ひだり"),"bead touch moves one");
-   check(await g.locator("path").count()===2,"bead path plus highlight");
+   check(await g.locator(".bead-visual path").count()===5 && await g.locator(".bead-visual ellipse").count()===1,"two bead faces, ridge, edge highlights and end face");
    await page.locator('[data-mode="5"]').tap();await page.locator('.bead-group[data-row="0"][data-index="5"]').tap();
    check(await page.locator('.bead-group[data-row="0"][aria-label$="ひだり"]').count()===5,"tap moves group to five");
    await page.locator('[data-mode="10"]').tap();await page.locator('.bead-group[data-row="1"][data-index="0"]').tap();

@@ -1215,14 +1215,17 @@
         {id:"rodGrad",x1:"0%",y1:"0%",x2:"0%",y2:"100%"},defs);
       [["0%","#c8c8c8"],["35%","#e8e8e8"],["65%","#b0b0b0"],["100%","#888888"]]
         .forEach(([o,c])=>svgEl("stop",{offset:o,"stop-color":c},rodGrad));
-      const bRed = svgEl("radialGradient",
-        {id:"beadGradRed",cx:"35%",cy:"30%",r:"65%"},defs);
-      [["0%","#ff6a6a"],["40%","#e82020"],["100%","#8b0000"]]
-        .forEach(([o,c])=>svgEl("stop",{offset:o,"stop-color":c},bRed));
-      const bYellow = svgEl("radialGradient",
-        {id:"beadGradYellow",cx:"35%",cy:"30%",r:"65%"},defs);
-      [["0%","#f0f080"],["40%","#c8c800"],["100%","#7a7a00"]]
-        .forEach(([o,c])=>svgEl("stop",{offset:o,"stop-color":c},bYellow));
+      // Light falls from above left. The two faces meet at a curved circumference ridge.
+      function beadGradient(id,stops){
+        const grad=svgEl("linearGradient",{id,x1:"0%",y1:"0%",x2:"100%",y2:"100%"},defs);
+        stops.forEach(([o,c])=>svgEl("stop",{offset:o,"stop-color":c},grad));
+      }
+      beadGradient("beadRedLeft",[["0%","#ffbbb0"],["22%","#ef5350"],["54%","#cb2529"],["100%","#7b090d"]]);
+      beadGradient("beadRedRight",[["0%","#f98978"],["32%","#d63032"],["70%","#a0151b"],["100%","#58050a"]]);
+      beadGradient("beadRedEnd",[["0%","#f17b72"],["55%","#a8161b"],["100%","#60090c"]]);
+      beadGradient("beadYellowLeft",[["0%","#fff5bb"],["22%","#efdc5b"],["54%","#c9b522"],["100%","#81720a"]]);
+      beadGradient("beadYellowRight",[["0%","#f1e58e"],["32%","#d4bd32"],["70%","#a49611"],["100%","#625502"]]);
+      beadGradient("beadYellowEnd",[["0%","#eed875"],["55%","#b7a41a"],["100%","#686002"]]);
 
       // フレーム
       svgEl("rect",{x:4,y:4,width:CW-4,height:CH-4,rx:8,ry:8,
@@ -1251,9 +1254,9 @@
         for (let i = 0; i < N; i++) {
           const color       = getBeadColor(row, i);
           const isRed       = color === "red";
-          const gradId      = isRed ? "beadGradRed" : "beadGradYellow";
-          const shadowColor = isRed ? "rgba(140,20,20,0.35)" : "rgba(140,140,0,0.35)";
-          const strokeColor = isRed ? "#7a0000" : "#7a7a00";
+          const prefix      = isRed ? "beadRed" : "beadYellow";
+          const shadowColor = "rgba(20,8,0,.28)";
+          const strokeColor = isRed ? "#670e13" : "#665a0a";
           const cx = calcX(row, i, L);
           const cy = ry;
 
@@ -1261,11 +1264,20 @@
           // 横棒に通したそろばん珠の断面。中央はふっくら、両端は短い平らな面。
           // 当たり判定は見た目と別に矩形を残すため、細い先端でも押しやすい。
           svgEl("rect",{x:-S/2,y:-RH/2,width:S,height:RH,fill:"transparent",rx:2,class:"bead-focus",stroke:"transparent"},g);
-          svgEl("ellipse",{cx:0,cy:R*.62,rx:R*.82,ry:R*.23,fill:shadowColor,"pointer-events":"none"},g);
-          const x=R*.88,y=R*.94;
-          const d=`M ${-x} ${-R*.18} Q ${-x} ${-R*.26} ${-R*.68} ${-R*.39} L ${-R*.12} ${-y} Q 0 ${-R*1.04} ${R*.12} ${-y} L ${R*.68} ${-R*.39} Q ${x} ${-R*.26} ${x} ${-R*.18} L ${x} ${R*.18} Q ${x} ${R*.26} ${R*.68} ${R*.39} L ${R*.12} ${y} Q 0 ${R*1.04} ${-R*.12} ${y} L ${-R*.68} ${R*.39} Q ${-x} ${R*.26} ${-x} ${R*.18} Z`;
-          svgEl("path",{d,fill:`url(#${gradId})`,stroke:strokeColor,"stroke-width":Math.max(.75,R*.07),"pointer-events":"none"},g);
-          svgEl("path",{d:`M ${-R*.13} ${-R*.70} Q ${-R*.38} ${-R*.35} ${-R*.58} ${-R*.21}`,fill:"none",stroke:"rgba(255,255,255,.59)","stroke-width":Math.max(.9,R*.13),"stroke-linecap":"round","pointer-events":"none"},g);
+          // 軸は横向き。縦長の円錐台2つを合わせ、中央の丸い稜線と小さな端面を描く。
+          // ヒット領域・玉の中心・移動距離は以前と同じ。
+          svgEl("ellipse",{cx:R*.06,cy:R*.83,rx:R*.59,ry:R*.16,fill:shadowColor,"pointer-events":"none"},g);
+          const visual=svgEl("g",{class:"bead-visual",transform:"scale("+R+")","pointer-events":"none"},g);
+          const x=0.73;
+          const fine=Math.max(.5/R,.047);
+          const left="M 0 -.99 Q -.075 -.99 -.11 -.91 L "+(-x+.07)+" -.31 Q "+(-x)+" -.23 "+(-x)+" -.16 L "+(-x)+" .16 Q "+(-x)+" .23 "+(-x+.07)+" .31 L -.11 .91 Q -.075 .99 0 .99 C .28 .57 .28 -.57 0 -.99 Z";
+          const right="M 0 -.99 Q .075 -.99 .11 -.91 L "+(x-.08)+" -.31 Q "+x+" -.23 "+x+" -.16 L "+x+" .16 Q "+x+" .23 "+(x-.08)+" .31 L .11 .91 Q .075 .99 0 .99 C .28 .57 .28 -.57 0 -.99 Z";
+          svgEl("path",{d:left,fill:"url(#"+prefix+"Left)",stroke:strokeColor,"stroke-width":fine,"stroke-linejoin":"round"},visual);
+          svgEl("path",{d:right,fill:"url(#"+prefix+"Right)",stroke:strokeColor,"stroke-width":fine,"stroke-linejoin":"round"},visual);
+          svgEl("ellipse",{cx:x-.03,cy:0,rx:.075,ry:.21,fill:"url(#"+prefix+"End)",stroke:strokeColor,"stroke-width":fine*.7},visual);
+          svgEl("path",{d:"M 0 -.99 C .28 -.57 .28 .57 0 .99",fill:"none",stroke:"rgba(75,26,5,.49)","stroke-width":fine*1.12},visual);
+          svgEl("path",{d:"M -.025 -.91 C .23 -.52 .23 .43 -.025 .88",fill:"none",stroke:"rgba(255,248,204,.66)","stroke-width":Math.max(.65/R,.062),"stroke-linecap":"round"},visual);
+          svgEl("path",{d:"M -.13 -.74 L "+(-x+.14)+" -.29",fill:"none",stroke:"rgba(255,255,235,.5)","stroke-width":Math.max(.6/R,.07),"stroke-linecap":"round"},visual);
           beadEls[row][i]={g,cy};
           moveBead(beadEls[row][i],cx,0);
           function focusHere(){

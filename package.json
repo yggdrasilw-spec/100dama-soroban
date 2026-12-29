@@ -2,7 +2,7 @@
   "name": "100dama-soroban",
   "private": true,
   "scripts": {
-    "test": "node tests/verify-audio.cjs && node tests/soroban-browser.cjs"
+    "test": "node tests/verify-audio.cjs && node tests/bead-geometry.cjs && node tests/soroban-browser.cjs"
   },
   "devDependencies": {
     "playwright": "1.66.1"
