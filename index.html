@@ -560,7 +560,9 @@
                    3:"num003_02_01.wav", 4:"num004_02_01.wav", 5:"num005_02_01.wav",
                    6:"num006_02_01.wav", 7:"num007_02_01.wav", 8:"num008_02_01.wav",
                    9:"num009_02_01.wav" },
-      hundred:   "num100_02_01.wav"
+      hundred:   "num100_02_01.wav",
+      large_end: {200:"num200_02_01.wav", 300:"num300_02_01.wav", 400:"num400_02_01.wav", 500:"num500_02_01.wav", 600:"num600_02_01.wav", 700:"num700_02_01.wav", 800:"num800_02_01.wav", 900:"num900_02_01.wav", 1000:"num1000_02_01.wav", 2000:"num2000_02_01.wav", 3000:"num3000_02_01.wav", 4000:"num4000_02_01.wav", 5000:"num5000_02_01.wav", 6000:"num6000_02_01.wav", 7000:"num7000_02_01.wav", 8000:"num8000_02_01.wav", 9000:"num9000_02_01.wav", 10000:"num10000_02_01.wav"},
+      large_link: {200:"num200_02_02.wav", 300:"num300_02_02.wav", 400:"num400_02_02.wav", 500:"num500_02_02.wav", 600:"num600_02_02.wav", 700:"num700_02_02.wav", 800:"num800_02_02.wav", 900:"num900_02_02.wav", 1000:"num1000_02_02.wav", 2000:"num2000_02_02.wav", 3000:"num3000_02_02.wav", 4000:"num4000_02_02.wav", 5000:"num5000_02_02.wav", 6000:"num6000_02_02.wav", 7000:"num7000_02_02.wav", 8000:"num8000_02_02.wav", 9000:"num9000_02_02.wav"}
     };
 
     // 全ファイル名の重複なしリスト
@@ -569,7 +571,8 @@
       ...Object.values(VOICE_FILES.tens_link),
       ...Object.values(VOICE_FILES.ones_up),
       ...Object.values(VOICE_FILES.ones_down),
-      VOICE_FILES.hundred
+      VOICE_FILES.hundred,
+      ...Object.values(VOICE_FILES.large_end), ...Object.values(VOICE_FILES.large_link)
     ])];
 
     // AudioBufferキャッシュ
@@ -586,7 +589,14 @@
           const res = await fetch(fname);
           if (!res.ok) throw new Error(`404: ${fname}`);
           const ab  = await res.arrayBuffer();
-          const buffer=await audioCtx.decodeAudioData(ab);
+          let buffer=await audioCtx.decodeAudioData(ab);
+          // Older hundred/thousand recordings contain ~200–300 ms of silence
+          // both before and after the word. Keep the actual onset/release.
+          if(typeof window.SorobanVoiceSpeed?.trimOuterSilence === "function" && /^num(?:[2-9]00|[1-9]000|10000)_/.test(fname)){
+            const input=buffer.getChannelData(0);
+            const trimmed=window.SorobanVoiceSpeed.trimOuterSilence(input,buffer.sampleRate);
+            if(trimmed.length<input.length){const b=audioCtx.createBuffer(1,trimmed.length,buffer.sampleRate);b.getChannelData(0).set(trimmed);buffer=b;}
+          }
           buffer.__voiceFiles=fname;buffer.__profile="normal";
           audioBuffers[fname]=buffer;
           // Local derivatives only; original assets are unchanged.
@@ -619,7 +629,18 @@
     // ----------------------------------------------------------------
     function getVoiceFiles(count, up) {
       const ones_map = up ? VOICE_FILES.ones_up : VOICE_FILES.ones_down;
+      if(!Number.isInteger(count)||count<0||count>10000)return [];
       if (count === 100) return [VOICE_FILES.hundred];
+      if (count > 100) {
+        if(count===10000)return [VOICE_FILES.large_end[count]];
+        const files=[];
+        for(const place of [1000,100]){
+          const n=Math.floor(count/place)*place;count%=place;
+          if(n)files.push(n===100?VOICE_FILES.hundred:(count?VOICE_FILES.large_link[n]:VOICE_FILES.large_end[n]));
+        }
+        if(count)files.push(...getVoiceFiles(count,up));
+        return files;
+      }
       if (count === 0)   return [ones_map[0]];
       const t = Math.floor(count / 10) * 10;  // 十の位（10,20,...）
       const o = count % 10;                    // 一の位
@@ -659,9 +680,9 @@
     }
     function selectVoicePlan(job,now=performance.now()){
       const cadence=predictedCadence(),age=Math.max(0,now-job.queuedAt);
-      const files=job.count<=100?getVoiceFiles(job.count,job.up):null;
+      const files=getVoiceFiles(job.count,job.up);
       const budget=Math.max(80,cadence*.90+5-Math.min(age,cadence*.65));
-      if(!files||!files.every(name=>audioBuffers[name])){
+      if(!files.length||!files.every(name=>audioBuffers[name])){
         const rate=calcSpeechRate(Math.max(80,cadence-Math.min(age,cadence*.45)));
         return {profile:voiceSpeed==="sprint"?"sprint":"normal",rate,duration:Math.max(180,(job.text.length*75+70)/rate),cadence};
       }
@@ -741,7 +762,7 @@
       }
       activeVoice=job;
       let task=null;
-      if(job.count!==undefined && job.count<=100) task=runBufferVoice(getVoiceFiles(job.count,job.up),job.profile||"normal");
+      if(job.count!==undefined){const files=getVoiceFiles(job.count,job.up);if(files.length)task=runBufferVoice(files,job.profile||"normal");}
       if(task)task=task.then(ok=>{
         if(!ok&&voiceOn&&voiceGeneration===generation&&activeVoice===job)return runSpeechVoice(job.text,job.rate,job.timeoutMs||4500);
       });

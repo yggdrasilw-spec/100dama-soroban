@@ -163,9 +163,9 @@ async function sizeCheck(page,w,h,mode){
   await page.locator("#voice-btn").click();await page.locator('[data-unit="100"]').click();await value(page,0);
   await pause(350);await page.locator('[data-mode="10"]').click();await pause(370);await page.evaluate(()=>window.__voiceEvents.length=0);
   await page.locator("#plus-btn").click();await value(page,1000);await pause(300);
-  check((await audioEvents(page)).some(e=>e.type==="tts-start"&&e.text==="せん"),"1000 pronunciation text");
+  check((await audioEvents(page)).some(e=>e.type==="wav-start"&&e.file==="num1000_02_01.wav"),"1000 recorded pronunciation");
   await pressMany(page,"#plus-btn",9,20);await value(page,10000);await pause(950);
-  check((await audioEvents(page)).some(e=>e.type==="tts-start"&&e.text==="いちまん"),"10000 pronunciation text");
+  check((await audioEvents(page)).some(e=>e.type==="wav-start"&&e.file==="num10000_02_01.wav"),"10000 recorded pronunciation");
   check(await page.locator("#plus-btn").isDisabled(),"upper bound disabled");
   await page.locator("#minus-btn").focus();await page.keyboard.press("Enter");await value(page,9000);
   await page.locator('[data-app="free"]').click();await pause(600);
@@ -218,7 +218,7 @@ async function sizeCheck(page,w,h,mode){
    // deterministic audio event doubles so the race conditions are reproducible.
    const page=await browser.newPage({viewport:{width:1280,height:720}});await feedback(page);
    await page.goto(base+"/"+pageName,{waitUntil:"domcontentloaded"});
-   const decoded=page.waitForEvent("console",{predicate:m=>m.text().includes("voiceReady=true")&&m.text().includes("読込数=32"),timeout:20000});
+   const decoded=page.waitForEvent("console",{predicate:m=>m.text().includes("voiceReady=true")&&m.text().includes("読込数=67"),timeout:20000});
    await page.locator("#sfx-btn").click();await decoded;
    check(true,"all 32 local recordings decode in actual Chromium WebAudio");await page.close();
  }

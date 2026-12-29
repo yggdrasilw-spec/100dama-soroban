@@ -5,20 +5,13 @@ const html=fs.readFileSync(path.join(root,"index.html"),"utf8");
 const script=html.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
 new Function(script);
 const mapping=Function("return ("+script.match(/const VOICE_FILES = (\{[\s\S]*?\});/)[1]+")")();
-const grab=(count,up)=>{
- const ones=up?mapping.ones_up:mapping.ones_down;
- if(count===100)return [mapping.hundred];
- if(count===0)return [ones[0]];
- const t=Math.floor(count/10)*10,o=count%10;
- if(o===0)return[mapping.tens_end[t]];
- if(t===0)return[ones[o]];
- return[mapping.tens_link[t],ones[o]];
-};
+const grab=Function("VOICE_FILES",script.match(/function getVoiceFiles\(count, up\) \{[\s\S]*?\n    \}/)[0]+";return getVoiceFiles;")(mapping);
 const names=new Set();
-for(let n=0;n<=100;n++)for(const up of [false,true])for(const name of grab(n,up)){
+for(let n=0;n<=10000;n++)for(const up of [false,true])for(const name of grab(n,up)){
  assert.equal(typeof name,"string","missing mapping for "+n);
  names.add(name);
 }
+for(const [n,expected] of [[110,["num100_02_01.wav","num010_02_01.wav"]],[200,["num200_02_01.wav"]],[300,["num300_02_01.wav"]],[600,["num600_02_01.wav"]],[800,["num800_02_01.wav"]],[1000,["num1000_02_01.wav"]],[2300,["num2000_02_02.wav","num300_02_01.wav"]],[8310,["num8000_02_02.wav","num300_02_02.wav","num010_02_01.wav"]],[10000,["num10000_02_01.wav"]]])for(const up of [true,false])assert.deepEqual(grab(n,up),expected);
 const durations=[];
 for(const name of names){
  const wav=fs.readFileSync(path.join(root,name));
@@ -35,4 +28,4 @@ for(const name of names){
  assert(bytesPerSec>0&&dataSize>0,"invalid waveform "+name);
  durations.push(dataSize/bytesPerSec);
 }
-console.log("PASS 202 count/direction mappings, "+names.size+" RIFF/WAVE assets, duration "+Math.min(...durations).toFixed(2)+"–"+Math.max(...durations).toFixed(2)+"s");
+console.log("PASS 20002 count/direction mappings, "+names.size+" RIFF/WAVE assets, duration "+Math.min(...durations).toFixed(2)+"–"+Math.max(...durations).toFixed(2)+"s");

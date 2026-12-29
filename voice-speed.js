@@ -174,5 +174,16 @@
     }
     return result;
   }
-  return {prepare};
+  // On these older clips only, remove recording-room silence using 5 ms RMS
+  // and a conservative 24 ms guard. Never trim internal phonemes or change pitch.
+  function trimOuterSilence(input,sr){
+    const a=input instanceof Float32Array?input:Float32Array.from(input),hop=ms(5,sr),levels=[];
+    for(let i=0;i<a.length;i+=hop){let energy=0;const end=Math.min(i+hop,a.length);for(let j=i;j<end;j++)energy+=a[j]*a[j];levels.push(Math.sqrt(energy/(end-i)));}
+    const peak=Math.max(...levels),threshold=Math.max(.0005,peak*.012);
+    if(peak<.005)return a;
+    const first=levels.findIndex(v=>v>threshold),last=levels.findLastIndex(v=>v>threshold);
+    const begin=Math.max(0,first*hop-ms(24,sr)),end=Math.min(a.length,(last+1)*hop+ms(24,sr));
+    return first<0||end-begin<ms(130,sr)?a:a.slice(begin,end);
+  }
+  return {prepare,trimOuterSilence};
 });
