@@ -131,6 +131,13 @@ async function sizeCheck(page,w,h,mode){
   for(let i=1;i<=3;i++){await page.locator("#plus-btn").click();await value(page,i);await pause(260);}
   let ev=await audioEvents(page);
   check(ev.filter(e=>e.type==="wav-start").map(e=>e.file).join(",")==="num001_02_01.wav,num002_02_01.wav,num003_02_01.wav","ordinary count spoken in order");
+  await page.locator("#voice-speed-select").selectOption("sprint");await page.evaluate(()=>window.__voiceEvents.length=0);
+  await page.locator("#plus-btn").click();await value(page,4);await pause(300);
+  check((await audioEvents(page)).some(e=>e.type==="wav-start"&&e.profile==="sprint"),"forced sprint profile selected independently of tap interval");
+  await page.locator("#voice-speed-select").selectOption("normal");await page.evaluate(()=>window.__voiceEvents.length=0);
+  await page.locator("#minus-btn").click();await value(page,3);await pause(300);
+  check((await audioEvents(page)).some(e=>e.type==="wav-start"&&e.profile==="normal"),"forced original profile selected independently of tap interval");
+  await page.locator("#voice-speed-select").selectOption("auto");
   check(!ev.some(e=>e.type==="wav-stop"),"no clipping slow count");
   await page.locator('[data-mode="2"]').click();await pause(350);
   await page.locator("#plus-btn").click();await value(page,4);await pause(250);
@@ -141,7 +148,7 @@ async function sizeCheck(page,w,h,mode){
   ev=await audioEvents(page);let wav=ev.filter(e=>e.type==="wav-start").map(e=>e.file);
   check(wav[0]==="num001_02_01.wav"&&wav.at(-1)==="num010_02_02.wav|num002_02_01.wav","burst speaks first and final whole count: "+wav);
   check(!ev.some(e=>e.type==="wav-stop"),"burst never cuts number audio");
-  check(ev.some(e=>e.type==="wav-start"&&e.profile==="rapid")&&ev.filter(e=>e.type==="wav-start").every(e=>e.rate===1),"fast narration uses shorter profile at unchanged sample rate");
+  check(ev.some(e=>e.type==="wav-start"&&(e.profile==="rapid"||e.profile==="sprint"))&&ev.filter(e=>e.type==="wav-start").every(e=>e.rate===1),"fast narration uses shorter profile at unchanged sample rate");
   await page.locator("#reset-btn").click();await page.evaluate(()=>{window.__voiceEvents.length=0;window.__forceWaveFailure=true;});
   await page.locator("#plus-btn").click();await value(page,1);await pause(380);
   check((await audioEvents(page)).some(e=>e.type==="tts-start"&&e.text==="いち"),"WAV start error falls back to intact number");

@@ -239,6 +239,11 @@
       <button class="btn unit-btn active" data-unit="1">×1</button>
       <button class="btn unit-btn"        data-unit="10">×10</button>
       <button class="btn unit-btn"        data-unit="100">×100</button>
+      <select id="voice-speed-select" class="btn" aria-label="数唱の速さ">
+        <option value="auto">速さ：自動</option>
+        <option value="normal">速さ：ふつう</option>
+        <option value="sprint">速さ：高速</option>
+      </select>
     </div>
 
     <!-- デモバー（分解・階段・合成）：常時表示、自由移動モードの下 -->
@@ -261,7 +266,7 @@
   </div>
   <p id="credit">※音声：<a href="https://amitaro.net/" target="_blank" rel="noopener">あみたろの声素材工房</a>　効果音：<a href="https://freesound.org/people/el_boss/sounds/546120/" target="_blank" rel="noopener">el_boss（CC0）</a></p>
 
-  <script src="voice-speed.js"></script>
+  <script src="voice-speed.js?v=sprint-20261229"></script>
 <script>
   (function () {
     const NS   = "http://www.w3.org/2000/svg";
@@ -276,6 +281,7 @@
     let appMode   = "free";
     let sfxOn     = true;
     let voiceOn   = true;
+    let voiceSpeed="auto";
     let countUnit = 1;       // 数唱モードで玉1個あたりのカウント単位 1|10|100
     let demoRunning = false; // 分解/階段/合成のアニメ実行中フラグ
     let demoGeneration = 0; // 古い非同期デモを無効化する世代番号
@@ -306,11 +312,13 @@
     // タップ間隔に基づいてSpeechSynthesisのrateを決定
     // 間隔が短くても聞き取れる範囲の速度にする。
     function calcVoiceProfile(){
+      if(voiceSpeed==="normal")return "normal";
+      if(voiceSpeed==="sprint")return "sprint";
       if(lastTapIntervalMs>=500)return "normal";
-      return lastTapIntervalMs>=260?"brisk":"rapid";
+      return lastTapIntervalMs>=260?"brisk":lastTapIntervalMs>=220?"rapid":"sprint";
     }
     function calcSpeechRate(){
-      return {normal:1,brisk:1.18,rapid:1.3}[calcVoiceProfile()];
+      return {normal:1,brisk:1.18,rapid:1.3,sprint:1.3}[calcVoiceProfile()];
     }
 
     // ----------------------------------------------------------------
@@ -450,6 +458,9 @@
     });
 
     document.getElementById("demo-stop").addEventListener("click",()=>stopDemo());
+    document.getElementById("voice-speed-select").addEventListener("change",e=>{
+      voiceSpeed=e.target.value;stopVoice();resetTapRate();
+    });
 
     // ----------------------------------------------------------------
     // レイアウト計算
@@ -568,7 +579,7 @@
 
     // AudioBufferキャッシュ
     const audioBuffers = {};
-    const preparedVoice={brisk:{},rapid:{}};
+    const preparedVoice={brisk:{},rapid:{},sprint:{}};
     let voiceReady = false;
 
     // 起動時に全ファイルをfetch→デコードしてキャッシュ
@@ -584,16 +595,18 @@
           audioBuffers[fname]=buffer;
           // Local derivatives only; original assets are unchanged.
           if(window.SorobanVoiceSpeed){
-            for(const profile of ["brisk","rapid"]){
+            const ch=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i));
+            const mono=new Float32Array(buffer.length);
+            for(let i=0;i<mono.length;i++)for(const c of ch)mono[i]+=c[i]/ch.length;
+            let prior=null;
+            for(const profile of ["brisk","rapid","sprint"]){
               try{
-                const ch=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i));
-                const mono=new Float32Array(buffer.length);
-                for(let i=0;i<mono.length;i++)for(const c of ch)mono[i]+=c[i]/ch.length;
-                const {samples}=window.SorobanVoiceSpeed.prepare(mono,buffer.sampleRate,profile);
-                const faster=audioCtx.createBuffer(1,samples.length,buffer.sampleRate);
-                faster.getChannelData(0).set(samples);faster.__voiceFiles=fname;faster.__profile=profile;
+                const derived=window.SorobanVoiceSpeed.prepare(mono,buffer.sampleRate,profile,fname,prior);
+                prior=derived;
+                const faster=audioCtx.createBuffer(1,derived.samples.length,buffer.sampleRate);
+                faster.getChannelData(0).set(derived.samples);faster.__voiceFiles=fname;faster.__profile=profile;
                 preparedVoice[profile][fname]=faster;
-              }catch(e){console.warn("高速数唱の準備に失敗",fname,profile);}
+              }catch(e){prior=null;console.warn("高速数唱の準備に失敗",fname,profile);}
             }
           }
         } catch(e) {
@@ -742,7 +755,7 @@
       if(!activeVoice&&nextVoiceTimer===null){startVoice(job);return;}
       // 逆方向へ戻して、いま発音中の数と同じになった場合は二重に読まない。
       if(activeVoice?.count===count && pendingVoice.length===0)return;
-      if((job.profile==="rapid"&&job.interval<170)||pendingVoice.length>=MAX_PENDING_COUNTS)pendingVoice=[job];
+      if(((job.profile==="rapid"||job.profile==="sprint")&&job.interval<180)||pendingVoice.length>=MAX_PENDING_COUNTS)pendingVoice=[job];
       else pendingVoice.push(job);
     }
     function speakPhrase(text, durationHint_ms) {

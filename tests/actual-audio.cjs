@@ -12,9 +12,10 @@ const root=path.resolve(__dirname,".."),server=http.createServer((req,res)=>{con
 
  });await p.goto("http://127.0.0.1:"+server.address().port+"/index.html");const decoded=p.waitForEvent("console",{predicate:m=>m.text().includes("voiceReady=true")&&m.text().includes("読込数=32"),timeout:20000});await p.locator('[data-app="count"]').click();await decoded;await p.waitForTimeout(250);
  await p.locator("#plus-btn").click();await p.waitForTimeout(1000);
+ await p.locator("#voice-speed-select").selectOption("sprint");
  for(let i=0;i<11;i++){await p.locator("#plus-btn").click({delay:0});await p.waitForTimeout(25);}
  await p.waitForFunction(()=>window.actualVoices.some(e=>e.kind==="end"&&e.files==="num010_02_02.wav|num002_02_01.wav"),{},{timeout:15000});
  const events=await p.evaluate(()=>({voice:window.actualVoices,knocks:window.actualKnocks}));console.log(JSON.stringify(events));
- const starts=events.voice.filter(e=>e.kind==="start");assert(starts.length>=2,"browser plays recorded voices");assert(starts.every(e=>e.rate===1),"actual buffered audio is played at original rate");assert(starts.some(e=>e.profile==="rapid"),"rapid count selects shortened profile");assert(starts.at(-1).files==="num010_02_02.wav|num002_02_01.wav","two-part 12 combined");assert(events.voice.at(-1).kind==="end","last phrase reached end");assert(events.knocks.some(e=>e.duration>.23&&e.duration<.24),"actual CC0 sound decodes and plays");assert(events.knocks.every((e,i)=>i===0||e.at-events.knocks[i-1].at>70),"no piled up impact starts");
- console.log("PASS real app audio events 7");
+ const starts=events.voice.filter(e=>e.kind==="start");assert(starts.length>=2,"browser plays recorded voices");assert(starts.every(e=>e.rate===1),"actual buffered audio is played at original rate");assert(starts.some(e=>e.profile==="sprint"),"forced sprint count selects phoneme-specific profile");assert(starts.at(-1).files==="num010_02_02.wav|num002_02_01.wav","two-part 12 combined");assert(starts.at(-1).duration<.27,"actual sprint 12 duration below 270ms");assert(events.voice.at(-1).kind==="end","last phrase reached end");assert(events.knocks.some(e=>e.duration>.23&&e.duration<.24),"actual CC0 sound decodes and plays");assert(events.knocks.every((e,i)=>i===0||e.at-events.knocks[i-1].at>70),"no piled up impact starts");
+ console.log("PASS real app audio events 8");
 }finally{await b.close();server.closeAllConnections();server.close()}})().catch(e=>{console.error(e);server.closeAllConnections();server.close();process.exit(1)});
