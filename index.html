@@ -207,7 +207,7 @@
   <div id="header">
     <div id="title-row">
       <h1 id="title">百玉そろばん</h1>
-      <span data-edu-feedback="edu-app-2" data-edu-title="百玉そろばんアプリ" data-edu-version="20261229" data-edu-icon-only></span>
+      <span data-edu-feedback="edu-app-2" data-edu-title="百玉そろばんアプリ" data-edu-version="portfolio-review5-150c474" data-edu-teacher-review="portfolio-2"></span>
     </div>
 
     <!-- アプリモード -->
@@ -1446,6 +1446,16 @@
   })();
   </script>
 
+<script data-edu-teacher-adapter>
+// edu-teacher-adapter:begin
+window.eduTeacherContext = () => {
+  const el = selector => document.querySelector(selector);
+  const unit = el('.mode-btn[aria-pressed=true]')?.dataset.mode;
+  const unitId = ["1", "2", "5", "10", "all"].includes(unit) ? unit : undefined;
+  return {state: "practice", unit: unitId};
+};
+// edu-teacher-adapter:end
+</script>
 <script type="module" data-edu-feedback-loader src="https://yggdrasilw-spec.github.io/sonohoka/edu-feedback/v1/feedback.mjs"></script>
 </body>
 </html>
